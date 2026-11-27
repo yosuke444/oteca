@@ -1,6 +1,7 @@
 /**
  * ランキングと受付係のサーバー（Cloudflare Workers の oteca-api。v2.0-I・SPEC §11-9）。
- * 開発用：URL に ?api=local を付けると手元の `wrangler dev`（http://localhost:8787）、?api=off でサーバーを使わない。
+ * 開発サーバー（npm run dev）で開いた時は、いつも手元の `wrangler dev`（http://localhost:8787。ローカルの D1）につなぐ（本番に触らない）。
+ * 公開用ビルドでは本番の Worker。?api=local でも手元、?api=off でサーバーを使わない。
  * ?lobby=off で受付係だけ使わない（予備の待合所を確かめる時）。
  */
 export const API_BASE = 'https://oteca-api.oteca-api.workers.dev';
@@ -12,11 +13,16 @@ function param(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
 }
 
+/** 開発サーバーで動いているか（公開用ビルドでは false） */
+function isDevServer(): boolean {
+  return (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true && typeof window !== 'undefined';
+}
+
 /** サーバーの場所（使わない時は null） */
 export function apiBase(): string | null {
   const v = param('api');
   if (v === 'off') return null;
-  if (v === 'local') return LOCAL_API_BASE;
+  if (v === 'local' || isDevServer()) return LOCAL_API_BASE;
   return API_BASE;
 }
 

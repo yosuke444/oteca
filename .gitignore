@@ -16,3 +16,5 @@ worker/node_modules/
 worker/worker-configuration.d.ts
 # トロフィあげなど、まだ使わない絵の置き場所（公開しない）
 art_hold/
+# 引き継ぎ書（手元だけ。GitHub に上げない）
+HANDOVER.md

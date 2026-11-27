@@ -7,7 +7,8 @@
     "deploy": "wrangler deploy",
     "types": "wrangler types",
     "db:local": "wrangler d1 migrations apply oteca-ranking --local",
-    "db:remote": "wrangler d1 migrations apply oteca-ranking --remote"
+    "db:remote": "wrangler d1 migrations apply oteca-ranking --remote",
+    "local": "wrangler d1 migrations apply oteca-ranking --local && wrangler dev --port 8787 --test-scheduled --var GAME_VERSION_URL:"
   },
   "devDependencies": {
     "wrangler": "4.147.0"
