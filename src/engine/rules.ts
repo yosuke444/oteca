@@ -13,7 +13,14 @@ export const DEFAULT_RULES: RuleSet = {
   mulliganIfNoOtege: true,
   swapCooldownTurns: 1,
   firstPlayerFirstTurnNoAttack: true,
+  swapsPerTurn: 1,
 };
+
+/**
+ * 計算で出るダメージ・回復（割合のダメージ・鏡で返すダメージ）の端数（ミニアップデート①）：
+ * いちばん近いこの数の倍数にする。ちょうど真ん中なら大きい方
+ */
+export const ROUND_TO = 5;
 
 /** 大ダメージ演出に切り替えるダメージ量（SPEC §14-3 の big） */
 export const BIG_DAMAGE = 60;

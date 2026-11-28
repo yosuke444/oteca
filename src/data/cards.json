@@ -275,6 +275,71 @@
 
     {"no":47,"id":"hikikae","name":"ひきかえカード","kind":"item","color":"yellow","useCondition":"deckHasSearchable","effects":[{"type":"search","count":1}],"text":{"hira":"やまふだから すきな 1まいを てふだに くわえて、やまふだを きる（スーパーおてあげは えらべない）","kanji":"山札から好きな1枚を手札に加えて、山札を切る（スーパーおてあげは選べない）"},"image":"cards/hikikae.webp"},
 
-    {"no":48,"id":"yabaitsubo","name":"やばいつぼ","kind":"item","color":"purple","minHand":2,"effects":[{"type":"draw","count":2},{"type":"discard","count":3}],"text":{"hira":"やまふだから 2まい ひいて、てふだから 3まい えらんで すてる","kanji":"山札から2枚引いて、手札から3枚選んで捨てる"},"image":"cards/yabaitsubo.webp"}
+    {"no":48,"id":"yabaitsubo","name":"やばいつぼ","kind":"item","color":"purple","minHand":2,"effects":[{"type":"draw","count":2},{"type":"discard","count":3}],"text":{"hira":"やまふだから 2まい ひいて、てふだから 3まい えらんで すてる","kanji":"山札から2枚引いて、手札から3枚選んで捨てる"},"image":"cards/yabaitsubo.webp"},
+
+    {"no":49,"id":"cheese","name":"チーズ","kind":"otege","rarity":"normal","hp":60, "moves": [
+        {"faces":[1,2,3,4],"effects":[{"type":"damage","amount":20,"doubleIfTargetHpOver":50}]},
+        {"faces":[5,6],"effects":[{"type":"damage","amount":40,"doubleIfTargetHpOver":50}]}
+      ], "image": "cards/cheese.webp", "flavor": "" },
+
+    {"no":50,"id":"gyuniku","name":"ぎゅうにく","kind":"otege","rarity":"normal","hp":200, "moves": [
+        {"faces":[1,2,3,4],"effects":[{"type":"benchDamage","amount":10}]},
+        {"faces":[5,6],"effects":[{"type":"benchDamage","amount":20}]}
+      ], "image": "cards/gyuniku.webp", "flavor": "" },
+
+    {"no":51,"id":"soup","name":"すーぷ","kind":"otege","rarity":"normal","hp":80, "moves": [
+        {"faces":[1,2,3],"effects":[{"type":"damage","amount":0,"targetHpFraction":[1,4]}]},
+        {"faces":[4,5,6],"effects":[{"type":"damage","amount":0,"targetHpFraction":[1,3]}]}
+      ], "image": "cards/soup.webp", "flavor": "" },
+
+    {"no":52,"id":"hotdog","name":"ほっとどっぐ","kind":"otege","rarity":"super","hp":80, "moves": [
+        {"faces":[1,2,3],"effects":[{"type":"damage","amount":40}]},
+        {"faces":[4,5,6],"effects":[{"type":"damage","amount":40},{"type":"switchWithBench"}]}
+      ], "image": "cards/hotdog.webp", "flavor": "" },
+
+    {"no":53,"id":"shokuken","name":"しょくけん","kind":"item","color":"yellow","effects":[{"type":"forceDie","value":1}],"text":{"hira":"この ターン、じぶんが ふる サイコロの めが 1に なる","kanji":"このターン、自分が振るサイコロの目が1になる"},"image":"cards/shokuken.webp"},
+
+    {"no":54,"id":"shinju","name":"しんじゅ","kind":"otege","rarity":"normal","hp":130, "moves": [
+        {"faces":[1,2,3,4],"effects":[{"type":"mirror"},{"type":"selfDamage","amount":20}]},
+        {"faces":[5,6],"effects":[{"type":"damage","amount":30}]}
+      ], "image": "cards/shinju.webp", "flavor": "" },
+
+    {"no":55,"id":"shark","name":"しゃーく","kind":"otege","rarity":"super","hp":180, "moves": [
+        {"faces":[1,2,3],"effects":[{"type":"damage","amount":0,"perHandCard":10}]},
+        {"faces":[4,5,6],"effects":[{"type":"heal","amount":0,"perHandCard":10},{"type":"discard","count":1,"deckIfNoHand":true}]}
+      ], "image": "cards/shark.webp", "flavor": "" },
+
+    {"no":56,"id":"sounan","name":"そうなん","kind":"otege","rarity":"normal","hp":120, "moves": [
+        {"faces":[1,2],"effects":[{"type":"heal","amount":15},{"type":"damage","amount":10}]},
+        {"faces":[3,4,5,6],"effects":[{"type":"heal","amount":20},{"type":"damage","amount":15}]}
+      ], "image": "cards/sounan.webp", "flavor": "" },
+
+    {"no":57,"id":"kurage","name":"海月","kind":"otege","rarity":"normal","hp":70, "moves": [
+        {"faces":[1,2,3,4],"effects":[{"type":"heal","amount":20}]},
+        {"faces":[5,6],"effects":[{"type":"heal","amount":30},{"type":"damage","amount":20}]}
+      ], "image": "cards/kurage.webp", "flavor": "" },
+
+    {"no":58,"id":"recycle","name":"リサイクル","kind":"item","color":"green","useCondition":"discardHasItem","effects":[{"type":"recycle"}],"text":{"hira":"すてふだの アイテム 1まいを、やまふだの いちばん うえに おく","kanji":"捨て札のアイテム1枚を、山札の一番上に置く"},"image":"cards/recycle.webp"},
+
+    {"no":59,"id":"soba","name":"そば","kind":"otege","rarity":"normal","hp":80, "moves": [
+        {"faces":[1,2,3,4,5],"effects":[{"type":"benchDamage","amount":15}]},
+        {"faces":[6],"effects":[{"type":"damage","amount":50}]}
+      ], "image": "cards/soba.webp", "flavor": "" },
+
+    {"no":60,"id":"hanabi","name":"はなび","kind":"otege","rarity":"super","hp":120, "moves": [
+        {"faces":[1,2,3,4],"effects":[{"type":"damage","amount":60}]},
+        {"faces":[5,6],"effects":[{"type":"damage","amount":90},{"type":"selfDamage","amount":40}]}
+      ], "image": "cards/hanabi.webp", "flavor": "" },
+
+    {"no":61,"id":"tanuki","name":"たぬき","kind":"otege","rarity":"normal","hp":80, "moves": [
+        {"faces":[1,2,3,4,5,6],"effects":[{"type":"copyOpponentMove"}]}
+      ], "image": "cards/tanuki.webp", "flavor": "" },
+
+    {"no":62,"id":"samurai","name":"さむらい","kind":"otege","rarity":"normal","hp":70, "moves": [
+        {"faces":[1,2],"effects":[{"type":"powerUp","amount":30}]},
+        {"faces":[3,4,5,6],"effects":[{"type":"damage","amount":30}]}
+      ], "image": "cards/samurai.webp", "flavor": "" },
+
+    {"no":63,"id":"shinobi","name":"シノビ","kind":"item","color":"purple","useCondition":"canHiddenBench","effects":[{"type":"hiddenBench"}],"text":{"hira":"てふだの おてあげ 1たいを、うらむきで ベンチに だす","kanji":"手札のおてあげ1体を、裏向きでベンチに出す"},"image":"cards/shinobi.webp"}
   ]
 }

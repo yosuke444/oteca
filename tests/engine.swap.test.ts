@@ -47,7 +47,8 @@ describe('E20 出したばかりのおてあげは交代できない', () => {
   });
 
   it('前から場にいたベンチのおてあげは、同じターンに別のおてあげを出しても交代できる', () => {
-    let s = startMain();
+    // 2回目の交代（出したばかりかどうか）を見るので、交代の上限を2にする（ミニアップデート①で既定は1）
+    let s = startMain({ rules: { p1: { swapsPerTurn: 2 } } });
     s = arrange(s, 'p1', { active: 'oteage', bench: ['mitsume'], hand: ['otesage'] });
     s = arrange(s, 'p2', { active: 'mutsuashi' });
     const [mitsume] = s.players.p1.bench;
@@ -63,7 +64,8 @@ describe('E20 出したばかりのおてあげは交代できない', () => {
 
   it('相手のターンに くりだしたおてあげは、自分のターンが来たら交代に使える（出したばかりの制限が消える）', () => {
     // p2 は待つターン数 2（制限が消えたかどうかが分かるように）
-    let s = startMain({ rules: { p2: { swapCooldownTurns: 2 } } });
+    // 2回目の交代を見るので、交代の上限を2にする（ミニアップデート①で既定は1）
+    let s = startMain({ rules: { p2: { swapCooldownTurns: 2, swapsPerTurn: 2 } } });
     s = arrange(s, 'p1', { active: 'otesage' });
     s = arrange(s, 'p2', { active: 'oteage', bench: ['sanbon', 'mitsume'] });
     const [sanbon, mitsume] = s.players.p2.bench;

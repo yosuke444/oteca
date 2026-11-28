@@ -73,6 +73,16 @@ export const hira = {
     noHealMark: 'かいふく できない',
     /** 回復できないおてあげに回復が来た時、数字の代わりに出す（v2.7） */
     noHealCross: '×',
+    /** 攻撃力アップの印（さむらい。ミニアップデート①） */
+    powerMark: 'こうげき',
+    /** 鏡（しんじゅ）の残りターンの読み上げ用（数字は青ペンで書く） */
+    mirrorAria: (n: number) => `かがみ：あと ${n}ターン`,
+    /** 裏向きでベンチに出したおてあげの印（持ち主にだけ見える。シノビ） */
+    faceDownMark: 'うらむき',
+    /** このターンもう交代したので、ベンチのおてあげに出す印（交代は1ターンに1回まで） */
+    swapDone: 'こうたい ずみ',
+    /** しょくけんを使ったターンの、サイコロおきばの印 */
+    dieForcedMark: (n: number) => `めが ${n}に なる`,
     /** トロフィあげの数（v2.2。絵が5個を超えた分） */
     trophyMore: (n: number) => `+${n}`,
     trophyCount: (n: number) => `トロフィあげ ${n}こ`,
@@ -145,6 +155,10 @@ export const hira = {
       discard: (n: number) => `すてる カードを ${n}まい えらんでね`,
       search: (n: number) => `てふだに くわえる カードを ${n}まい えらんでね`,
       switch: 'こうたいする おてあげを えらんでね',
+      /** ミニアップデート①：ベンチへのダメージの対象・リサイクル・シノビ */
+      benchTarget: (n: number) => `${n}ダメージを あたえる あいての ベンチの おてあげを えらんでね`,
+      recycle: 'やまふだの いちばん うえに おく アイテムを えらんでね',
+      hiddenBench: 'うらむきで ベンチに だす おてあげを えらんでね',
       ok: 'けってい',
       picked: (a: number, b: number) => `${a} / ${b}`,
       waitOpp: 'あいてが えらんでいるよ…',
@@ -201,6 +215,10 @@ export const hira = {
       deckEmpty: 'やまふだが ないよ',
       noSearchable: 'やまふだに えらべる カードが ないよ（スーパーおてあげ は えらべません）',
       handTooSmall: 'てふだが たりないよ',
+      /** ミニアップデート①：交代は1ターンに1回まで・リサイクル・シノビ */
+      swapLimit: 'こうたいは このターン もう できないよ（1ターンに 1かい まで）',
+      noItemInDiscard: 'すてふだに アイテムが ないよ',
+      noOtegeInHand: 'てふだに おてあげが ないよ',
     },
     log: {
       orderDice: (name: string, v: number) => `・${name} の サイコロ：${v}`,
@@ -230,6 +248,19 @@ export const hira = {
       lastingCleared: (card: string) => `・${card} が ベンチに もどったので、あとから くる ダメージと かいふくが きえた`,
       lastingHealCleared: (card: string) => `・${card} は かいふく できなく なったので、あとから くる かいふくが きえた`,
       healBlocked: (card: string) => `・${card} は かいふく できない`,
+      // ↓ ミニアップデート①
+      hiddenCard: 'うらむきの おてあげ',
+      benchHidden: (name: string) => `・${name} が うらむきの おてあげを ベンチに だした`,
+      copy: (card: string, from: string) => `・${card} が ${from} の わざを まねた`,
+      copyFail: (card: string) => `・${card} は まねできなかった`,
+      mirror: (card: string) => `・${card} が かがみを はった`,
+      mirrorBack: (card: string, n: number) => `・${card} の かがみが ${n} ダメージを はねかえした！`,
+      mirrorEnd: (card: string) => `・${card} の かがみが きえた`,
+      power: (card: string, n: number) => `・${card} の こうげきが +${n} に`,
+      dieForced: (name: string, n: number) => `・${name} の サイコロの めが ${n}に なる`,
+      attackDiceForced: (from: number, to: number) => `・サイコロ：${from} → ${to}`,
+      recycled: (name: string, card: string) => `・${name} が ${card} を やまふだの うえに おいた`,
+      revealed: (card: string) => `・うらむきの おてあげは ${card} だった！`,
       join: '、',
     },
     draw: {
@@ -271,6 +302,26 @@ export const hira = {
     addAttack: (n: number) => `ダメ+${n}`,
     overrideAttack: (n: number) => `ダメが${n}に`,
     later: (text: string) => `あとで ${text}`,
+    // ↓ ミニアップデート①（技の書き方。compact はカードの上の短い書き方）
+    doubleIfOver: (n: number, hp: number) => `${n}ダメ（あいての HPが ${hp}より おおいと 2ばい）`,
+    doubleIfOverShort: (n: number, _hp: number) => `${n}か${n * 2}ダメ`,
+    fraction: (a: number, b: number) => `あいての HPの ${a}/${b}ダメ`,
+    fractionShort: (a: number, b: number) => `HPの${a}/${b}ダメ`,
+    perHandDamage: (n: number) => `てふだの まいすう×${n}ダメ`,
+    perHandDamageShort: (n: number) => `てふだ×${n}ダメ`,
+    perHandHeal: (n: number) => `てふだの まいすう×${n}かいふく`,
+    perHandHealShort: (n: number) => `てふだ×${n}`,
+    benchDamage: (n: number) => `あいての ベンチ1たいに${n}ダメ`,
+    benchDamageShort: (n: number) => `ベンチに${n}ダメ`,
+    mirror: 'かがみ（つぎの あいての ターンが おわるまで、うけた ダメージの はんぶんを かえす）',
+    mirrorShort: 'かがみ',
+    powerUp: (n: number) => `こうげき+${n}（こうたい するまで。かさなる）`,
+    powerUpShort: (n: number) => `こうげき+${n}`,
+    copyMove: 'あいての バトルばの おてあげの、おなじ めの わざを つかう',
+    copyMoveShort: 'あいての わざを まねる',
+    forceDie: (n: number) => `サイコロの めが ${n}に なる`,
+    recycle: 'すてふだの アイテムを やまふだの うえへ',
+    hiddenBench: 'うらむきで ベンチに だす',
     damageUnit: 'ダメ',
     faceJoin: '・',
     itemKind: 'アイテム（つかいきり）',
@@ -1176,11 +1227,11 @@ export const hira = {
     },
     p3: {
       title: 'じぶんの ターン',
-      body: (benchPerTurn: number, benchMax: number, cooldown: number, drawEvery: number) => [
-        'すきな じゅんばんで、なんかいでも できるよ。',
+      body: (benchPerTurn: number, benchMax: number, cooldown: number, drawEvery: number, swaps: number) => [
+        'すきな じゅんばんで できるよ。',
         `・おてあげを **ベンチに だす**（1ターンに ${benchPerTurn}たい、ベンチは ${benchMax}たい まで）`,
         '・**アイテム** を つかう（なんまいでも）',
-        `・**こうたい**（バトルば ⇄ ベンチ）…でも こうたいした ターンは こうげき できないよ。${
+        `・**こうたい**（バトルば ⇄ ベンチ。1ターンに ${swaps}かい まで）…でも こうたいした ターンは こうげき できないよ。${
           cooldown === 1
             ? 'ベンチに だした ターンは、その おてあげと こうたい できないよ'
             : cooldown > 1
@@ -1255,6 +1306,17 @@ export const hira = {
     selfBlast: 'ドッカーン！',
     slash: 'シャキーン',
     land: 'ドン',
+    // ↓ ミニアップデート①
+    mirrorShine: 'キラーン',
+    mirrorBack: 'はねかえし！',
+    barrage: 'ダダダダッ',
+    smoke: 'ドロン',
+    dieGlow: 'ピカーッ',
+    sharpen: 'シャッ シャッ',
+    aura: 'メラメラ',
+    copy: 'まねっこ！',
+    noCopy: 'まねできない…',
+    recycle: 'くるっ',
   },
 
   ui: {
@@ -1401,6 +1463,14 @@ export const hira = {
         se_card_flip: 'カードが めくれる',
         se_super_shine: 'スーパーレアの ふくろ',
         se_sparkle: 'キラキラ（しゃらしゃら）',
+        se_mirror: 'かがみが キラリ',
+        se_mirror_back: 'かがみで はねかえす',
+        se_barrage_charge: 'だんまくを ためる',
+        se_barrage: 'だんまく',
+        se_smoke: 'けむり（ドロン）',
+        se_die_glow: 'サイコロが ひかる',
+        se_sharpen: 'けんを とぐ',
+        se_aura: 'あかい オーラ',
         jingle_super: 'スーパーレア！',
         jingle_guarantee: 'かくていの ふくろ',
         se_letdown: 'ひかったのに ノーマル',

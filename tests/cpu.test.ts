@@ -9,6 +9,9 @@ import { DEFAULT_RULES } from '../src/engine';
 import { arrange, eventsOf, patchCard, startMain } from './helpers';
 import { makeRandom } from './save.helpers';
 
+/** v2.7 までの48種（ミニアップデート①の No 49〜63 を除く） */
+const OLD_DB = Object.fromEntries(Object.entries(CARD_DB).filter(([no]) => Number(no) <= 48));
+
 /** CPU 同士で1試合。すぐに操作する scheduler を使い、演出の代わりに毎回 notifyIdle を呼ぶ */
 function cpuVsCpu(seed: string, decks = { p1: classicDeckNos(), p2: classicDeckNos() }) {
   const pending: (() => void)[] = [];
@@ -31,7 +34,8 @@ describe('かんたんCPU', () => {
   it('CPU 同士の自動対戦：10試合すべて決着する（不正な操作をしない）', () => {
     for (let i = 0; i < 10; i++) {
       const r = makeRandom(1000 + i);
-      const deck = (seed: number) => autoFill([], CARD_DB, DEFAULT_RULES, () => Infinity, makeRandom(seed).next);
+      // ランダムなデッキは v2.7 までの48種から作る（同じ種で同じデッキになるように。新カード15枚は mini1.test.ts の M99）
+      const deck = (seed: number) => autoFill([], OLD_DB, DEFAULT_RULES, () => Infinity, makeRandom(seed).next);
       const decks = i < 5 ? { p1: classicDeckNos(), p2: classicDeckNos() } : { p1: deck(i * 7 + 1), p2: deck(i * 7 + 2) };
       expect(validateDeck(decks.p1, CARD_DB)).toEqual([]);
       const { match } = cpuVsCpu(`cpu-${i}-${r.int(0, 9999)}`, decks);

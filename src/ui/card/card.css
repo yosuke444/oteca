@@ -1004,3 +1004,143 @@ html[data-reduce-fx] .card-art__wait::after {
   border-color: var(--pen-purple);
   rotate: 3deg;
 }
+
+/* ============================================================
+   ミニアップデート①：攻撃力アップのバッジ・鏡の見た目と残りターン・裏向きの印・交代ずみ
+   ============================================================ */
+
+/* 攻撃力アップ（さむらい）：赤ペンのバッジ（やいばと同じ形で、文字） */
+.buff-badge--power {
+  position: absolute;
+  right: -24px;
+  top: 72px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--pen-red);
+  background: var(--note-red);
+  padding: 0 5px 1px;
+  border-radius: 10px;
+}
+.buff-badge--power small {
+  font-family: var(--font-hand);
+  font-size: 11px;
+  line-height: 1.1;
+}
+.battle-card--bench .buff-badge--power {
+  right: -12px;
+  top: 62px;
+}
+.buff-badge--power b {
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* 鏡を張っている間（しんじゅ）：カードが鏡のように光を返す。光の筋がゆっくり流れる（発動の瞬間より ずっと弱い） */
+.battle-card.is-mirror .battle-card__frame {
+  box-shadow: 0 0 0 3px var(--pen-sky), 0 0 14px 2px var(--fx-splash-light);
+}
+.mirror-glass {
+  position: absolute;
+  inset: 4px;
+  z-index: 2;
+  border-radius: 6px;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 0%, var(--fx-shine) 18%, transparent 30%, transparent 58%, var(--fx-shine) 66%, transparent 74%),
+    linear-gradient(160deg, var(--fx-splash-light) 0%, transparent 40%, transparent 70%, var(--fx-splash-light) 100%);
+  background-size: 260% 100%, 100% 100%;
+  opacity: 0.55;
+  mix-blend-mode: screen;
+  animation: mirror-shine calc(3.2s / var(--fx-speed)) linear infinite;
+}
+@keyframes mirror-shine {
+  from { background-position: 130% 0, 0 0; }
+  to { background-position: -130% 0, 0 0; }
+}
+html[data-reduce-fx] .mirror-glass {
+  animation: none;
+  background-position: 30% 0, 0 0;
+}
+/* 残りのターン数：カードの横（右）に青いペンで書き込む */
+.mirror-count {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  translate: 0 -50%;
+  width: 36px;
+  height: 46px;
+  z-index: 5;
+  pointer-events: none;
+}
+.mirror-count__num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-num);
+  font-weight: 700;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--pen-blue);
+}
+/* 書く：左から右へペンで書いたように見えていく */
+.mirror-count__num.is-write {
+  animation: mirror-write calc(0.4s / var(--fx-speed)) steps(8, end) both;
+}
+.mirror-count__num.is-rewrite {
+  animation: mirror-write calc(0.4s / var(--fx-speed)) steps(8, end) calc(0.35s / var(--fx-speed)) both;
+}
+@keyframes mirror-write {
+  from { clip-path: inset(-10% 100% -10% 0); }
+  to { clip-path: inset(-10% 0 -10% 0); }
+}
+/* 前の数字：青いペンのぐしゃぐしゃ線で消して、消える */
+.mirror-count__num--old::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 46%;
+  height: 12px;
+  border-top: 3px solid var(--pen-blue);
+  border-bottom: 3px solid var(--pen-blue);
+  rotate: -14deg;
+  transform-origin: left center;
+  animation: mirror-strike calc(0.25s / var(--fx-speed)) ease-out both;
+}
+.mirror-count__num--old {
+  animation: mirror-fade calc(0.3s / var(--fx-speed)) ease-in calc(0.3s / var(--fx-speed)) both;
+}
+@keyframes mirror-strike {
+  from { scale: 0 1; }
+  to { scale: 1 1; }
+}
+@keyframes mirror-fade {
+  to { opacity: 0; }
+}
+html[data-reduce-fx] .mirror-count__num,
+html[data-reduce-fx] .mirror-count__num--old,
+html[data-reduce-fx] .mirror-count__num--old::after {
+  animation-duration: 0.01s;
+  animation-delay: 0s;
+}
+
+/* 裏向きでベンチに出した（持ち主にだけ見える印） */
+.face-down-mark {
+  position: absolute;
+  right: -12px;
+  bottom: -10px;
+  z-index: 4;
+  padding: 2px 7px 1px;
+  font-size: 13px;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* このターンもう交代した（ベンチのおてあげ） */
+.swap-done {
+  color: var(--pen-blue);
+}

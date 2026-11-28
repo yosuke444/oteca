@@ -32,6 +32,19 @@ import {
 import { play, wait } from '../timing';
 import { selfHitBefore } from './selfHit';
 import { lastingAddedAfter, lastingClearedBefore, lastingDamagedBefore, lastingFiredBefore, lastingTickedAfter, lastingTickedBefore } from './lasting';
+import {
+  benchShotBefore,
+  dieForcedAfter,
+  dieGlowTo,
+  mirrorEndedBefore,
+  mirrorReflectedBefore,
+  mirrorSetBefore,
+  moveCopiedAfter,
+  powerChangedAfter,
+  powerChangedBefore,
+  recycledBefore,
+  revealedBefore,
+} from './mini1';
 import '../fx.css';
 import { t } from '../../i18n';
 
@@ -251,7 +264,8 @@ async function revealAfter(env: FxEnv, e: Extract<GameEvent, { type: 'ActivesRev
 
 // ---------------------------------------------------------------- 攻撃のサイコロ（§9-2）
 
-async function attackDie(env: FxEnv, value: number): Promise<void> {
+/** forcedTo：しょくけん（ミニアップデート①）で、振った目（value）が光に包まれてこの目に変わる */
+async function attackDie(env: FxEnv, value: number, forcedTo?: number): Promise<void> {
   const at = zoneCenter(env, 'dice', { x: 640, y: 300 });
   const start = { x: 1360, y: at.y - 40 };
   // 鉛筆の軌跡線
@@ -290,6 +304,7 @@ async function attackDie(env: FxEnv, value: number): Promise<void> {
   env.sound('se_dice_land');
   await play(gsap.fromTo(die, { scale: 1.2 }, { scale: 1, duration: 0.14, ease: 'back.out(3)' }));
   gsap.to(trail, { opacity: 0, duration: 0.3, onComplete: () => (releaseDie(trail), trail.remove()) });
+  if (forcedTo !== undefined && forcedTo !== value) await dieGlowTo(env, die, forcedTo);
   const circle = await redCircle(env, at, 58, 54, 0.3);
   holdDie(circle);
 }
@@ -317,6 +332,12 @@ async function damageBefore(env: FxEnv, e: Extract<GameEvent, { type: 'Damaged' 
     await lastingDamagedBefore(env, e);
     return;
   }
+  // 鏡で返した数字・ベンチへの弾幕が当たった（ミニアップデート①）：突進はせず、当たった瞬間だけ
+  if (ctx.flags.directHit === e.uid) {
+    ctx.flags.directHit = undefined;
+    await hitImpact(env, e, ctx, target, tAt);
+    return;
+  }
   // 自爆（技を使ったおてあげ自身へのダメージ）は、攻撃を受けた時とは別の専用の動き（v2.6）
   if (ctx.attackerUid === e.uid) {
     await selfHitBefore(env, e, ctx.finalBlow);
@@ -333,6 +354,12 @@ async function damageBefore(env: FxEnv, e: Extract<GameEvent, { type: 'Damaged' 
     await play(gsap.to(attacker, { y: dir * 78, scale: 1.04, duration: 0.11, ease: 'power3.in' }));
     gsap.to(attacker, { y: 0, scale: 1, duration: 0.32, delay: 0.08, ease: 'power2.out', clearProps: 'transform,scale' });
   }
+  await hitImpact(env, e, ctx, target, tAt);
+}
+
+/** ダメージが当たった瞬間（揺れ・ヒットストップ・インク・擬音） */
+async function hitImpact(env: FxEnv, e: Extract<GameEvent, { type: 'Damaged' }>, ctx: StepContext, target: HTMLElement | null, tAt: Point): Promise<void> {
+  if (ctx.finalBlow) env.slowMo(0.4);
   // 当たった瞬間
   if (e.big) {
     env.sound('se_hit_big');
@@ -668,7 +695,8 @@ export const PRESETS: PresetMap = {
       }
       // 前のサイコロが残っていたら、振る前に消す（サイコロだけ）
       clearDice();
-      await attackDie(env, e.value);
+      // しょくけん（ミニアップデート①）：いつもどおり振ったあと、目が変わる
+      await attackDie(env, e.rolled ?? e.value, e.rolled !== undefined ? e.value : undefined);
     },
   },
   Mulligan: {
@@ -732,7 +760,13 @@ export const PRESETS: PresetMap = {
     async after(env, e) {
       const card = env.cardEl(e.uid);
       if (!card) return;
-      if (!isMe(env, e.player)) {
+      // 【仮演出】裏向き（シノビ。ミニアップデート①）：相手の画面では裏のまま手札から飛んできて置かれる（表に返さない）
+      if (e.faceDown && !isMe(env, e.player)) {
+        const to = boxOf(env, card);
+        const from = zoneCenter(env, `${e.player}-hand`, { x: 640, y: -60 });
+        env.sound('se_card_draw');
+        if (to) await play(gsap.fromTo(card, { x: from.x - (to.x + to.w / 2), y: from.y - (to.y + to.h / 2), rotate: -25, scale: 0.5 }, { x: 0, y: 0, rotate: 0, scale: 1, duration: 0.42, ease: 'power2.out', clearProps: 'transform,scale' }));
+      } else if (!isMe(env, e.player)) {
         await flipIn(env, card, `${e.player}-hand`);
       } else {
         // 軽く回転しながら着地
@@ -791,6 +825,16 @@ export const PRESETS: PresetMap = {
     },
   },
   Damaged: { before: damageBefore, after: damageAfter },
+  // ↓ ミニアップデート①
+  MirrorSet: { before: mirrorSetBefore },
+  MirrorReflected: { before: mirrorReflectedBefore },
+  MirrorEnded: { before: mirrorEndedBefore },
+  BenchShot: { before: benchShotBefore },
+  Revealed: { before: revealedBefore },
+  PowerChanged: { before: powerChangedBefore, after: powerChangedAfter },
+  MoveCopied: { after: moveCopiedAfter },
+  Recycled: { before: recycledBefore },
+  DieForced: { after: dieForcedAfter },
   Fainted: { before: faintBefore, after: faintAfter },
   Promoted: { before: promoteBefore, after: promoteAfter },
   TurnEnded: {

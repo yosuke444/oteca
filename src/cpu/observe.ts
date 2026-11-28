@@ -14,8 +14,10 @@ export function determinize(state: GameState, side: Side, rand: Rand, db: CardDb
   const opp: Side = side === 'p1' ? 'p2' : 'p1';
   const op = s.players[opp];
 
+  // 裏向きでベンチに出したおてあげ（シノビ。ミニアップデート①）は、何か分からない
+  const faceDown = op.bench.filter((u) => s.cards[u].faceDown !== null).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   // 相手の見えているカード（場・すてふだ）
-  const seenNos = [op.active, ...op.bench, ...op.discard].filter((u): u is string => u !== null).map((u) => s.cards[u].no);
+  const seenNos = [op.active, ...op.bench.filter((u) => !faceDown.includes(u)), ...op.discard].filter((u): u is string => u !== null).map((u) => s.cards[u].no);
   const seenSuper = seenNos.some((no) => isSuper(db, no));
   // ありうるカード：全部のカード（見えているカードは多めに）。スーパーはデッキに1枚までなので、見えていたらもう入れない
   const pool: number[] = [];
@@ -43,7 +45,20 @@ export function determinize(state: GameState, side: Side, rand: Rand, db: CardDb
     const def = db[no];
     s.cardDefs[no] = def;
     const hp = def.kind === 'otege' ? def.hp : 0;
-    s.cards[uid] = { uid, no, owner: opp, hp, maxHp: hp, attackAdd: 0, attackOverride: null, itemsThisTurn: [], itemsUsed: [], benchedOnTurn: null };
+    s.cards[uid] = { uid, no, owner: opp, hp, maxHp: hp, attackAdd: 0, attackOverride: null, itemsThisTurn: [], itemsUsed: [], benchedOnTurn: null, faceDown: null, mirrorUntil: null, power: 0 };
+  }
+  // 裏向きのおてあげ：ありうるおてあげに決め直す（出した時の印・ターンはそのまま。HPは満タンか、それより低い分だけ見えている）
+  for (const uid of faceDown) {
+    const was = s.cards[uid];
+    let no = pick(rand, otegePool);
+    if (isSuper(db, no)) {
+      if (superUsed) no = pick(rand, otegePool.filter((n) => !isSuper(db, n)));
+      superUsed = true;
+    }
+    const def = db[no];
+    s.cardDefs[no] = def;
+    const hp = def.kind === 'otege' ? def.hp : 0;
+    s.cards[uid] = { ...was, no, hp: Math.min(was.hp, hp), maxHp: hp, itemsUsed: [...was.itemsUsed], itemsThisTurn: [...was.itemsThisTurn] };
   }
   // 引き直しの規則があるので、相手の手札におてあげが1枚も無いことはない（準備中だけ気にする）
   if (s.phase === 'setup' && op.setupChoice === null && op.hand.length > 0 && !op.hand.some((u) => s.cardDefs[s.cards[u].no].kind === 'otege')) {
@@ -52,7 +67,7 @@ export function determinize(state: GameState, side: Side, rand: Rand, db: CardDb
     const def = db[no];
     s.cardDefs[no] = def;
     const hp = def.kind === 'otege' ? def.hp : 0;
-    s.cards[uid] = { uid, no, owner: opp, hp, maxHp: hp, attackAdd: 0, attackOverride: null, itemsThisTurn: [], itemsUsed: [], benchedOnTurn: null };
+    s.cards[uid] = { uid, no, owner: opp, hp, maxHp: hp, attackAdd: 0, attackOverride: null, itemsThisTurn: [], itemsUsed: [], benchedOnTurn: null, faceDown: null, mirrorUntil: null, power: 0 };
   }
 
   shuffle(rand, s.players[side].deck.sort(byUid));

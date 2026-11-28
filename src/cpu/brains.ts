@@ -2,7 +2,7 @@ import { decideCpuAction } from './normal';
 import { applyAction, getLegalActions } from '../engine';
 import type { Action, GameState, ItemCardDef, Side } from '../engine/types';
 import { cardValue, chooseAction } from './choose';
-import { koChance, expectedDamage, otegeValue, outcomes, selfKoChance, threat } from './estimate';
+import { forceDieWorth, koChance, expectedDamage, otegeValue, outcomes, selfKoChance, threat } from './estimate';
 import { determinize } from './observe';
 import { type Rand, pick } from './random';
 
@@ -31,15 +31,29 @@ function healReliant(s: GameState, uid: string): boolean {
   return avgHeal >= 10 || s.lasting.some((l) => l.targetUid === uid && l.kind === 'heal');
 }
 const setHpOf = (d: ItemCardDef) => d.effects.find((e) => e.type === 'setHp') as { value: number } | undefined;
+/** アイテムの効果の種類があるか（ミニアップデート①：しょくけん・リサイクル・シノビ） */
+const has = (d: ItemCardDef | null, type: string) => !!d && d.effects.some((e) => e.type === type);
 
 /**
- * 交代は1ターンに何回でもできるので、考え方によっては「交代 → 交代し直す」をくり返して終わらない。
- * 1回交代したターンは、もう交代しない（交代したターンは攻撃できないので、2回目の交代で得することはほぼ無い）。
+ * 交代は1ターンに1回まで（ミニアップデート①。エンジンの合法手にも2回目は出ない）。ここでも念のため、1回交代したターンは、もう交代しない。
  * また、前の自分のターンに交代していたら、このターンは交代しない（noSwap）。お互いに毎ターン交代して
  * どちらも攻撃しないまま終わらない、ということが CPU 同士で起きたため
  */
 function noRepeatSwap(s: GameState, side: Side, legal: Action[], noSwap = false): Action[] {
   return noSwap || s.players[side].swappedThisTurn ? legal.filter((a) => a.type !== 'SWAP') : legal;
+}
+
+/** 1回の攻撃で、相手の回復を差し引いて どれだけ削れるか（期待値。ミニアップデート①） */
+function gain(s: GameState, uid: string, oppUid: string): number {
+  return expectedDamage(s, uid) - avgHeal(s, oppUid);
+}
+const avgHeal = (s: GameState, uid: string) => {
+  const os = outcomes(s, uid);
+  return os.reduce((t, o) => t + o.heal + o.healLater, 0) / os.length;
+};
+/** どちらのバトル場も、相手の回復より多くは削れない（このままでは決着しない） */
+function stalled(s: GameState, me: string, opp: string): boolean {
+  return gain(s, me, opp) <= 0 && gain(s, opp, me) <= 0;
 }
 
 // ---------------------------------------------------------------- よわい
@@ -91,8 +105,10 @@ export function strongAction(s: GameState, side: Side, noSwap = false): Action |
     });
   }
 
-  // 1. ベンチを空にしない：出せるなら価値の高いおてあげを出す
+  // 1. ベンチを空にしない：出せるなら価値の高いおてあげを出す。シノビ（ミニアップデート①）があれば裏向きで出す（出すおてあげは選ぶ時に価値で決める）
   const bench = only(legal, 'PLACE_BENCH');
+  const hidden = only(legal, 'USE_ITEM').find((a) => has(itemDef(s, a.uid), 'hiddenBench'));
+  if (bench.length > 0 && hidden) return hidden;
   if (bench.length > 0) return best(bench, (a) => otegeValue(s, a.uid));
 
   const me = ps.active;
@@ -127,6 +143,9 @@ export function strongAction(s: GameState, side: Side, noSwap = false): Action |
   for (const a of selfItems) {
     const d = itemDef(s, a.uid);
     if (!d) continue;
+    // リサイクル（ミニアップデート①）：使える（捨て場にアイテムがある）なら使う。しょくけん・シノビはここでは使わない（別に決める）
+    if (has(d, 'recycle')) return a;
+    if (has(d, 'forceDie') || has(d, 'hiddenBench')) continue;
     const net = d.effects.reduce((t, e) => t + (e.type === 'draw' || e.type === 'search' ? e.count : e.type === 'discard' ? -e.count : 0), 0);
     if (d.effects.some((e) => e.type === 'search') || (net >= 0 ? true : ps.hand.length >= 7)) return a;
   }
@@ -144,6 +163,17 @@ export function strongAction(s: GameState, side: Side, noSwap = false): Action |
     const swaps = only(legal, 'SWAP').filter((a) => threat(s, side, a.benchUid, 10, false) <= dangerHit - 0.34);
     if (swaps.length > 0) return best(swaps, (a) => (1 - threat(s, side, a.benchUid, 10, false)) * 100 + otegeValue(s, a.benchUid) * 0.1);
   }
+
+  // 3a. どちらのバトル場も、相手の回復より多くは削れない（たぬき と 回復だけのおてあげ・そうなん と 海月 など。ミニアップデート①）：
+  //     決着しないので、相手の回復より多く削れるベンチと交代する
+  if (!ps.swappedThisTurn && !noSwap && oppActive && stalled(s, me, oppActive)) {
+    const swaps = only(legal, 'SWAP').filter((a) => gain(s, a.benchUid, oppActive) > 0);
+    if (swaps.length > 0) return best(swaps, (a) => gain(s, a.benchUid, oppActive));
+  }
+
+  // 3b. しょくけん（ミニアップデート①）：1の目がよい時だけ
+  const force = selfItems.find((a) => has(itemDef(s, a.uid), 'forceDie'));
+  if (force && forceDieWorth(s, side)) return force;
 
   if (!ps.swappedThisTurn && oppActive) {
     // 4. ダメージを足すアイテム（バトル場にだけ）
@@ -202,7 +232,7 @@ function dedupe(s: GameState, legal: Action[]): Action[] {
         ? `I${no(a.uid)}>${a.targetUid ?? ''}`
         : a.type === 'PLACE_BENCH' || a.type === 'SETUP_ACTIVE'
           ? `${a.type[0]}${no(a.uid)}`
-          : a.type === 'CHOOSE' && s.pendingChoice?.kind !== 'switch'
+          : a.type === 'CHOOSE' && s.pendingChoice?.kind !== 'switch' && s.pendingChoice?.kind !== 'benchTarget'
             ? // 同じ種類のカードの組み合わせは同じ結果（場のおてあげを選ぶ交代は別々）
               `C${a.uids.map(no).sort((x, y) => x - y).join(',')}`
             : JSON.stringify(a);

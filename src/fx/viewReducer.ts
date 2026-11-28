@@ -26,9 +26,13 @@ export function applyEventToView(view: GameState, e: GameEvent): GameState {
     case 'TurnStarted': {
       v.phase = 'main';
       v.currentPlayer = e.player;
+      // 通算ターン番号（エンジンの startTurn と同じ。鏡の残りターンの表示に使う。ミニアップデート①）
+      v.turnNumber += 1;
       v.players[e.player].turnCount = e.turn;
       v.players[e.player].benchPlacedThisTurn = 0;
       v.players[e.player].swappedThisTurn = false;
+      v.players[e.player].swapsThisTurn = 0;
+      v.players[e.player].forcedDie = null;
       break;
     }
     case 'BenchPlaced': {
@@ -36,7 +40,11 @@ export function applyEventToView(view: GameState, e: GameEvent): GameState {
       ps.hand = ps.hand.filter((u) => u !== e.uid);
       ps.bench.push(e.uid);
       ps.benchPlacedThisTurn += 1;
-      if (v.cards[e.uid]) v.cards[e.uid].benchedOnTurn = ps.turnCount;
+      if (v.cards[e.uid]) {
+        v.cards[e.uid].benchedOnTurn = ps.turnCount;
+        // 裏向きで出した（シノビ。ミニアップデート①）
+        if (e.faceDown) v.cards[e.uid].faceDown = ps.turnCount;
+      }
       break;
     }
     case 'Swapped': {
@@ -45,7 +53,10 @@ export function applyEventToView(view: GameState, e: GameEvent): GameState {
       if (i >= 0) ps.bench[i] = e.toBench;
       ps.active = e.toActive;
       // 技の効果での交代は「交代したターン」にならない（SPEC §4-5 ⑤）
-      if (!e.byEffect) ps.swappedThisTurn = true;
+      if (!e.byEffect) {
+        ps.swappedThisTurn = true;
+        ps.swapsThisTurn += 1;
+      }
       if (v.cards[e.toActive]) v.cards[e.toActive].benchedOnTurn = null;
       break;
     }
@@ -81,6 +92,9 @@ export function applyEventToView(view: GameState, e: GameEvent): GameState {
       if (v.cards[e.uid]) {
         v.cards[e.uid].itemsThisTurn = [];
         v.cards[e.uid].benchedOnTurn = null;
+        v.cards[e.uid].mirrorUntil = null;
+        v.cards[e.uid].power = 0;
+        v.cards[e.uid].faceDown = null;
       }
       v.players[ownerOf(e.uid)].discard.push(e.uid);
       v.players[e.by].koCount = e.koCount;
@@ -122,6 +136,33 @@ export function applyEventToView(view: GameState, e: GameEvent): GameState {
     case 'TurnEnded':
       // 「このターン」に使ったアイテムの記録を消す（エンジンの clearTurnBuffs と同じ）
       for (const c of Object.values(v.cards)) if (c.itemsThisTurn.length > 0) c.itemsThisTurn = [];
+      v.players[e.player].forcedDie = null;
+      break;
+    // ↓ ミニアップデート①
+    case 'MirrorSet':
+      if (v.cards[e.uid]) v.cards[e.uid].mirrorUntil = e.until;
+      break;
+    case 'MirrorEnded':
+      if (v.cards[e.uid]) v.cards[e.uid].mirrorUntil = null;
+      break;
+    case 'PowerChanged':
+      if (v.cards[e.uid]) v.cards[e.uid].power = e.power;
+      break;
+    case 'DieForced':
+      v.players[e.player].forcedDie = e.value;
+      break;
+    case 'Recycled': {
+      const ps = v.players[e.player];
+      ps.discard = ps.discard.filter((u) => u !== e.uid);
+      ps.deck = [e.uid, ...ps.deck.filter((u) => u !== e.uid)];
+      break;
+    }
+    case 'Revealed':
+      if (v.cards[e.uid]) v.cards[e.uid].faceDown = null;
+      break;
+    case 'MoveCopied':
+    case 'BenchShot':
+    case 'MirrorReflected':
       break;
     // ↓ v2.0（持続効果・カードを選ぶ）
     case 'LastingAdded':

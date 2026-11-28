@@ -1,4 +1,4 @@
-import { BIG_DAMAGE, DICE_FACES } from './rules';
+import { BIG_DAMAGE, DICE_FACES, ROUND_TO } from './rules';
 import { nextInt } from './rng';
 import type { CardDef, CardInstance, EndReason, GameEvent, GameState, OtegeCardDef, PlayerState, Side } from './types';
 
@@ -83,13 +83,52 @@ export function isOver(s: GameState): boolean {
   return s.phase === 'over';
 }
 
-/** サイコロを1個振る（テスト・デバッグ用の固定目があればそれを使う） */
+/**
+ * サイコロを1個振る（テスト・デバッグ用の固定目があればそれを使う）。
+ * しょくけん（ミニアップデート①）を使ったターンの攻撃のサイコロは、ふつうに振ったあと、その目に変わる（rolled にもとの目）
+ */
 export function rollDie(ctx: Ctx, purpose: 'order' | 'attack', player: Side): number {
   const forced = ctx.s.forcedDice.shift();
   const fixed = purpose === 'attack' ? ctx.s.fixedDie : null;
-  const value = forced ?? fixed ?? nextInt(ctx.s.rng, DICE_FACES) + 1;
-  ctx.events.push({ type: 'DiceRolled', purpose, player, value });
-  return value;
+  const rolled = forced ?? fixed ?? nextInt(ctx.s.rng, DICE_FACES) + 1;
+  const to = purpose === 'attack' ? ctx.s.players[player].forcedDie : null;
+  if (to !== null && to !== undefined) {
+    ctx.events.push({ type: 'DiceRolled', purpose, player, value: to, rolled });
+    return to;
+  }
+  ctx.events.push({ type: 'DiceRolled', purpose, player, value: rolled });
+  return rolled;
+}
+
+/**
+ * 端数（ミニアップデート①）：分数 n/d を、いちばん近い ROUND_TO（5）の倍数にする。ちょうど真ん中なら大きい方。
+ * 整数だけで計算する（小数の誤差で 22.5 が 20 にならないように）
+ */
+export function roundTo5(n: number, d = 1): number {
+  if (d <= 0 || n <= 0) return 0;
+  return Math.floor((2 * n + ROUND_TO * d) / (2 * ROUND_TO * d)) * ROUND_TO;
+}
+
+/** 裏向きのおてあげを表にする（シノビ。ミニアップデート①）。表ならなにもしない */
+export function reveal(ctx: Ctx, uid: string, reason: 'battle' | 'damage' | 'time'): void {
+  const c = ctx.s.cards[uid];
+  if (!c || c.faceDown === null) return;
+  c.faceDown = null;
+  ctx.events.push({ type: 'Revealed', uid, reason });
+}
+
+/** ベンチに戻った・倒れた：鏡と攻撃力アップが消える（ミニアップデート①） */
+export function clearFieldBuffs(ctx: Ctx, uid: string): void {
+  const c = ctx.s.cards[uid];
+  if (!c) return;
+  if (c.mirrorUntil !== null) {
+    c.mirrorUntil = null;
+    ctx.events.push({ type: 'MirrorEnded', uid });
+  }
+  if (c.power !== 0) {
+    c.power = 0;
+    ctx.events.push({ type: 'PowerChanged', uid, power: 0 });
+  }
 }
 
 /** 山札の上から1枚引く。山札が0なら何もしない（負けにはならない） */
@@ -132,6 +171,8 @@ export function dealDamage(ctx: Ctx, uid: string, amount: number, by: Side, defe
   const c = ctx.s.cards[uid];
   if (!c || !isInPlay(ctx.s, uid) || isOver(ctx.s)) return;
   const dmg = Math.max(0, amount);
+  // 裏向きのおてあげは、ダメージを受けた時に表になる（ミニアップデート①）
+  if (dmg > 0) reveal(ctx, uid, 'damage');
   c.hp = Math.max(0, c.hp - dmg);
   ctx.events.push(bonus > 0 ? { type: 'Damaged', uid, amount: dmg, hpAfter: c.hp, big: dmg >= BIG_DAMAGE, bonus } : { type: 'Damaged', uid, amount: dmg, hpAfter: c.hp, big: dmg >= BIG_DAMAGE });
   if (c.hp > 0) return;
@@ -190,6 +231,10 @@ export function faint(ctx: Ctx, uid: string, by: Side): void {
   c.attackOverride = null;
   c.itemsThisTurn = [];
   c.benchedOnTurn = null;
+  // 鏡・攻撃力アップは消える（表示だけのイベントは出さない：カードごと捨て場へ行くため）。裏向きなら表にして捨てる
+  c.mirrorUntil = null;
+  c.power = 0;
+  c.faceDown = null;
   ps.discard.push(uid);
   // 付いていた持続効果・時限は消える（SPEC §4-5 ②。プレイヤーに付いたドローは残る）
   s.lasting = s.lasting.filter((l) => l.targetUid !== uid);
@@ -223,4 +268,6 @@ export function promote(ctx: Ctx, player: Side, benchUid: string): void {
   // くりだしは交代制限を受けない（SPEC §4-6）
   ctx.s.cards[benchUid].benchedOnTurn = null;
   ctx.events.push({ type: 'Promoted', player, uid: benchUid });
+  // 裏向きのおてあげは、バトル場に出た時に表になる（ミニアップデート①）
+  reveal(ctx, benchUid, 'battle');
 }

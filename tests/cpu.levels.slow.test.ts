@@ -21,11 +21,11 @@ describe('C01 4つの強さすべてで、CPU 同士が止まらずに決着ま�
   }
 });
 
-describe('C05 全カード（48種）を使ったランダムなデッキで、4つの強さすべてが止まらずに決着する（各100試合。カードを選ぶ操作を含む）', () => {
+describe('C05 全カード（63種。ミニアップデート①で 48 → 63）を使ったランダムなデッキで、4つの強さすべてが止まらずに決着する（各100試合。カードを選ぶ操作を含む）', () => {
   /** 全カードからデッキのルールを守って15枚（所持数は気にしない） */
   const randomDeck = (seed: number) => autoFill([], CARD_DB, DEFAULT_RULES, () => Infinity, seededRand(seed));
   const used = new Set<number>();
-  const chooses: Record<string, number> = { discard: 0, search: 0, switch: 0 };
+  const chooses: Record<string, number> = { discard: 0, search: 0, switch: 0, benchTarget: 0, recycle: 0, hiddenBench: 0 };
   for (const level of CPU_LEVELS) {
     it(level, () => {
       for (let i = 0; i < 100; i++) {
@@ -44,10 +44,10 @@ describe('C05 全カード（48種）を使ったランダムなデッキで、4
           s = step.state;
         }
       }
-    }, 300000);
+    }, 900000); // ミニアップデート①で63種になり、さいきょうは約6分かかる（時間切れだけ長く。確かめる内容は同じ）
   }
   it('どのカードも使われ、捨てる・山札から選ぶ・交代先を選ぶ が起きた', () => {
-    expect(used.size).toBe(48);
+    expect(used.size).toBe(63);
     expect(chooses.discard).toBeGreaterThan(0);
     expect(chooses.search).toBeGreaterThan(0);
     expect(chooses.switch).toBeGreaterThan(0);

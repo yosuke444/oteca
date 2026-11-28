@@ -64,7 +64,7 @@ export function createGame(config: GameConfig): { state: GameState; events: Game
       cardDefs[no] = def;
       const uid = `${side}-${i}`;
       const hp = def.kind === 'otege' ? def.hp : 0;
-      cards[uid] = { uid, no, owner: side, hp, maxHp: hp, attackAdd: 0, attackOverride: null, itemsThisTurn: [], itemsUsed: [], benchedOnTurn: null };
+      cards[uid] = { uid, no, owner: side, hp, maxHp: hp, attackAdd: 0, attackOverride: null, itemsThisTurn: [], itemsUsed: [], benchedOnTurn: null, faceDown: null, mirrorUntil: null, power: 0 };
     });
     players[side] = {
       deck: deck.map((_, i) => `${side}-${i}`),
@@ -76,6 +76,8 @@ export function createGame(config: GameConfig): { state: GameState; events: Game
       turnCount: 0,
       benchPlacedThisTurn: 0,
       swappedThisTurn: false,
+      swapsThisTurn: 0,
+      forcedDie: null,
       setupChoice: null,
     };
   }

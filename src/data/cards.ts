@@ -28,7 +28,17 @@ const EFFECT_TYPES = [
   'overrideAttack',
   'setHp',
   'scheduled',
+  // ↓ ミニアップデート①
+  'benchDamage',
+  'mirror',
+  'powerUp',
+  'copyOpponentMove',
+  'forceDie',
+  'recycle',
+  'hiddenBench',
 ];
+/** アイテムの使用条件（ミニアップデート①で discardHasItem・canHiddenBench を足した） */
+const USE_CONDITIONS = ['notFullHp', 'deckHasSearchable', 'discardHasItem', 'canHiddenBench'];
 const TIMINGS: Timing[] = ['selfTurnStart', 'selfTurnEnd', 'opponentTurnStart', 'opponentTurnEnd'];
 const RARITIES: Rarity[] = ['normal', 'super'];
 const ZONES: Zone[] = ['active', 'bench'];
@@ -66,7 +76,7 @@ export function parseCardData(data: unknown): CardData {
         check(Array.isArray(t.rarity) && t.rarity.every((r) => RARITIES.includes(r)), `${where}: target.rarity が不正です`);
       }
       check(c.color === undefined || NOTE_COLORS.includes(c.color as NoteColor), `${where}: color が不正です`);
-      check(c.useCondition === undefined || c.useCondition === 'notFullHp' || c.useCondition === 'deckHasSearchable', `${where}: useCondition が不正です`);
+      check(c.useCondition === undefined || USE_CONDITIONS.includes(c.useCondition as string), `${where}: useCondition が不正です`);
       check(c.useCondition !== 'notFullHp' || c.target !== undefined, `${where}: notFullHp は target のあるアイテムだけ`);
       check(c.blocksHeal === undefined || typeof c.blocksHeal === 'boolean', `${where}: blocksHeal が不正です`);
       check(c.minHand === undefined || (Number.isInteger(c.minHand) && (c.minHand as number) >= 1), `${where}: minHand が不正です`);
@@ -119,6 +129,20 @@ function checkEffects(effects: unknown, where: string): void {
       case 'heal':
       case 'selfDamage':
         check(count(e.amount) && then(e.then), `${where}: ${e.type} の amount・then が不正です`);
+        // ミニアップデート①：基本値の決め方（手札の枚数・相手のHPの割合・相手のHPが多い時は2倍）
+        if (e.type !== 'selfDamage') check(e.perHandCard === undefined || (count(e.perHandCard) && e.perHandCard > 0), `${where}: perHandCard が不正です`);
+        if (e.type === 'damage') {
+          const f = e.targetHpFraction;
+          check(f === undefined || (Array.isArray(f) && f.length === 2 && f.every((x) => Number.isInteger(x) && x > 0)), `${where}: targetHpFraction が不正です`);
+          check(e.doubleIfTargetHpOver === undefined || count(e.doubleIfTargetHpOver), `${where}: doubleIfTargetHpOver が不正です`);
+        }
+        break;
+      case 'benchDamage':
+      case 'powerUp':
+        check(count(e.amount) && e.amount > 0, `${where}: ${e.type} の amount が不正です`);
+        break;
+      case 'forceDie':
+        check(Number.isInteger(e.value) && e.value >= 1 && e.value <= 6, `${where}: forceDie の value が不正です`);
         break;
       case 'draw':
         check(count(e.count) && then(e.then), `${where}: draw の count・then が不正です`);

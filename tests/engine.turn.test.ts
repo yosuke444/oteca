@@ -59,16 +59,16 @@ describe('ターンの流れ', () => {
     expect(getLegalActions(s, 'p1').some((a) => a.type === 'PLACE_BENCH')).toBe(false);
   });
 
-  it('E06 交代は何回でもできる。交代したターンの END_TURN ではサイコロを振らない', () => {
+  it('E06 交代は1ターンに1回まで（ミニアップデート①。v2.7 までは何回でも）。交代したターンの END_TURN ではサイコロを振らない', () => {
     let s = startMain();
     s = arrange(s, 'p1', { active: 'oteage', bench: ['mitsume', 'otesage'] });
     s = arrange(s, 'p2', { active: 'mutsuashi' });
     const [oteage, mitsume, otesage] = [s.players.p1.active!, ...s.players.p1.bench];
 
     s = ok(s, { type: 'SWAP', player: 'p1', benchUid: mitsume }).state;
-    s = ok(s, { type: 'SWAP', player: 'p1', benchUid: otesage }).state;
-    s = ok(s, { type: 'SWAP', player: 'p1', benchUid: oteage }).state;
-    expect(s.players.p1.active).toBe(oteage);
+    expect(applyAction(s, { type: 'SWAP', player: 'p1', benchUid: otesage }).rejected).toBe('swapLimit');
+    expect(applyAction(s, { type: 'SWAP', player: 'p1', benchUid: oteage }).rejected).toBe('swapLimit');
+    expect(s.players.p1.active).toBe(mitsume);
     expect(s.players.p1.swappedThisTurn).toBe(true);
 
     const p2hp = s.cards[s.players.p2.active!].hp;

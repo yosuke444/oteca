@@ -598,3 +598,114 @@
 .battle-card.is-self-hit {
   filter: drop-shadow(0 0 10px var(--fx-self-orange)) drop-shadow(0 0 4px var(--fx-self-orange));
 }
+
+/* ============================================================
+   ミニアップデート①の新しい仕組みの演出（presets/mini1.ts）
+   ============================================================ */
+
+/* 鏡：光の帯がカードを斜めに走る（--sweep を GSAP で動かす） */
+.fx-mirror-sweep {
+  --sweep: -60%;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(115deg, transparent calc(var(--sweep) - 18%), var(--fx-shine) calc(var(--sweep) - 6%), var(--fx-flash) var(--sweep), var(--fx-shine) calc(var(--sweep) + 6%), transparent calc(var(--sweep) + 18%));
+  mix-blend-mode: screen;
+}
+/* 光の星（キラリ） */
+.fx-glint svg {
+  display: block;
+  filter: drop-shadow(0 0 6px var(--super-gold));
+}
+/* 光の輪 */
+.fx-mirror-ring {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  border: 6px solid var(--super-gold);
+  box-shadow: 0 0 18px var(--fx-onom-fill), inset 0 0 12px var(--fx-onom-fill);
+}
+/* 鏡で返すダメージの数字（金色の縁のペン文字） */
+.fx-reflect-num {
+  z-index: 3;
+}
+.fx-reflect-num__n {
+  display: block;
+  font-family: var(--font-num);
+  font-weight: 700;
+  font-size: 64px;
+  line-height: 1;
+  color: var(--pen-red);
+  -webkit-text-stroke: 3px var(--super-gold);
+  paint-order: stroke fill;
+  text-shadow: 0 0 14px var(--fx-onom-fill);
+}
+
+/* ベンチへのダメージ：溜めの赤い光・弾・照準 */
+.fx-charge {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--pen-red) 0%, var(--fx-self-glow) 40%, transparent 70%);
+  mix-blend-mode: multiply;
+}
+.fx-bullet {
+  width: 40px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--pen-red);
+  border: 2px solid var(--ink);
+  box-shadow: -10px 0 10px -2px var(--fx-self-glow);
+}
+.fx-bullet--mote {
+  width: 9px;
+  height: 9px;
+  border: none;
+  box-shadow: none;
+}
+.fx-sight {
+  z-index: 2;
+}
+
+/* 裏から表：煙・裏の写し */
+.fx-smoke-puff {
+  border-radius: 50%;
+  /* 中まで紙の色でぬる（煙の向こうのカードが見えないように）。ふちは鉛筆のかげ */
+  background: radial-gradient(circle at 40% 36%, var(--paper) 0%, var(--paper) 46%, var(--fx-crumb) 100%);
+  border: 2.5px solid var(--pencil);
+  box-shadow: inset -6px -8px 0 -2px var(--fx-shadow);
+  z-index: 4;
+}
+.fx-reveal-copy {
+  z-index: 3;
+}
+.fx-reveal-copy > * {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* しょくけん：サイコロを包む光 */
+.fx-die-glow {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--fx-flash) 0%, var(--fx-onom-fill) 35%, var(--marker-yellow) 55%, transparent 72%);
+}
+
+/* さむらい：剣を研ぐ絵・赤いオーラ */
+.fx-sharpen-panel {
+  width: 280px;
+  height: 120px;
+  z-index: 4;
+  border: 3px solid var(--ink);
+  border-radius: 14px 10px 16px 12px;
+  background: var(--paper);
+  box-shadow: 4px 6px 0 -1px var(--fx-shadow);
+}
+.fx-whetstone,
+.fx-sword {
+  z-index: 5;
+}
+.fx-aura {
+  z-index: 2;
+  filter: drop-shadow(0 0 8px var(--fx-self-glow));
+}

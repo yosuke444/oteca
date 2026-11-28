@@ -844,3 +844,29 @@ html[data-reduce-fx] .choose-panel__warn.is-shake {
     font-size: 11px;
   }
 }
+
+/* ---------- ミニアップデート①：しょくけんの印・裏向きのカード・選ぶ時の裏 ---------- */
+.battle-dice__forced {
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 4px);
+  translate: -50% 0;
+  font-style: normal;
+  font-size: 17px;
+  padding: 0 6px;
+  background: var(--paper);
+  border: 2px solid var(--pen-red);
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.battle-card--hidden {
+  position: relative;
+}
+.choose-panel__back {
+  display: inline-block;
+  border-radius: 8px;
+}
+.choose-panel__back.is-picked {
+  outline: 4px solid var(--pen-blue);
+  outline-offset: 2px;
+}

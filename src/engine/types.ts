@@ -32,6 +32,11 @@ export type RuleSet = {
   swapCooldownTurns: number;
   /** 先攻の1ターン目は攻撃できない（サイコロを振らない。v2.0・SPEC §4-4） */
   firstPlayerFirstTurnNoAttack: boolean;
+  /**
+   * 自分の操作でする交代（SWAP）が1ターンに何回までか（ミニアップデート①）。
+   * 倒れた後のくりだし・技の効果の交代（ぶんぶんぶん・ほっとどっぐ）は数えない
+   */
+  swapsPerTurn: number;
 };
 
 // ---------------------------------------------------------------- カード定義（cards.json の形）
@@ -45,10 +50,16 @@ export type Timing = 'selfTurnStart' | 'selfTurnEnd' | 'opponentTurnStart' | 'op
  * 相手へのダメージは相手のターンの終わり、自分の回復・自分へのダメージ・ドローは自分のターンの終わりに発動する。
  */
 export type Effect =
-  /** 相手のバトル場にダメージ（技なら §4-5 ④の計算）。then は攻撃を受けたおてあげに付く */
-  | { type: 'damage'; amount: number; then?: number[] }
-  /** 回復（技なら自分自身、アイテムなら選んだ対象）。999 は最大まで */
-  | { type: 'heal'; amount: number; then?: number[] }
+  /**
+   * 相手のバトル場にダメージ（技なら §4-5 ④の計算）。then は攻撃を受けたおてあげに付く。
+   * ミニアップデート①：今すぐの量（基本値）の決め方を変える項目（どれも、アイテムの加算はこの後に足す）
+   * - doubleIfTargetHpOver：相手のHPがこの値より多い時は2倍（チーズ）
+   * - targetHpFraction：[分子, 分母] 相手の残りHPの割合（すーぷ。いちばん近い5の倍数）
+   * - perHandCard：自分の手札1枚ごとの量（しゃーく）
+   */
+  | { type: 'damage'; amount: number; then?: number[]; doubleIfTargetHpOver?: number; targetHpFraction?: [number, number]; perHandCard?: number }
+  /** 回復（技なら自分自身、アイテムなら選んだ対象）。999 は最大まで。perHandCard：自分の手札1枚ごとの量（しゃーく） */
+  | { type: 'heal'; amount: number; then?: number[]; perHandCard?: number }
   /** 技を使ったおてあげ自身にダメージ。999 は必ずきぜつ */
   | { type: 'selfDamage'; amount: number; then?: number[] }
   /** 山札から引く。then はプレイヤーに付く（おてあげがきぜつしても続く） */
@@ -63,6 +74,21 @@ export type Effect =
   | { type: 'search'; count: number }
   | { type: 'addAttack'; amount: number; duration: 'thisTurn' }
   | { type: 'setHp'; value: number }
+  // ↓ ミニアップデート①
+  /** 相手のベンチの1体にダメージ（2体なら技を使った側が選ぶ。やいば・ドリンクの加算は乗らない） */
+  | { type: 'benchDamage'; amount: number }
+  /** 鏡：相手の次のターンが終わるまで、相手の技でその場で受けたダメージの半分を返す（しんじゅ） */
+  | { type: 'mirror' }
+  /** 攻撃力アップ：ベンチに戻るか倒れるまで、今すぐのダメージが1以上の技に amount を足す。重なる（さむらい） */
+  | { type: 'powerUp'; amount: number }
+  /** 相手のバトル場のおてあげの、同じ目の技を使う（たぬき） */
+  | { type: 'copyOpponentMove' }
+  /** このターン、自分が振る（攻撃の）サイコロの目を value にする（しょくけん） */
+  | { type: 'forceDie'; value: number }
+  /** 自分の捨て場からアイテムを1枚選び、山札の一番上に置く（リサイクル） */
+  | { type: 'recycle' }
+  /** 手札のおてあげ1体を、裏向きでベンチに出す（シノビ） */
+  | { type: 'hiddenBench' }
   // ↓ 予約（どのカードも使わない。処理枠だけ）
   | { type: 'overrideAttack'; value: number; duration: 'thisTurn' }
   | { type: 'scheduled'; timing: Timing; effect: Effect };
@@ -93,7 +119,7 @@ export type OtegeCardDef = {
 };
 
 /** アイテムの使用条件：HP満タンには使えない／山札に選べるカードが無いと使えない（スーパーおてあげは選べない。v2.4） */
-export type ItemUseCondition = 'notFullHp' | 'deckHasSearchable';
+export type ItemUseCondition = 'notFullHp' | 'deckHasSearchable' | 'discardHasItem' | 'canHiddenBench';
 
 /** 2つの言語を持つ文（にほんご＝hira、日本語＝kanji。SPEC §6-4b）。エンジンは使わない（画面用） */
 export type LocalText = { hira: string; kanji: string };
@@ -159,6 +185,15 @@ export type CardInstance = {
   itemsUsed: number[];
   /** 手札からベンチに出した時の、持ち主の自分ターン数（交代制限の判定用）。バトル場に出たら null */
   benchedOnTurn: number | null;
+  /**
+   * 裏向き（シノビ。ミニアップデート①）：裏向きでベンチに出した時の、持ち主の自分ターン数。表なら null。
+   * 相手と観戦の画面では裏だけを見せる。バトル場に出た・ダメージを受けた・出したターンを1ターン目として持ち主の3ターン目が来た時に表になる
+   */
+  faceDown: number | null;
+  /** 鏡（しんじゅ。ミニアップデート①）：この通算ターン番号のターンが終わるまで続く。無ければ null */
+  mirrorUntil: number | null;
+  /** 攻撃力アップ（さむらい。ミニアップデート①）の合計。ベンチに戻るか倒れると 0 */
+  power: number;
 };
 
 export type PlayerState = {
@@ -174,6 +209,10 @@ export type PlayerState = {
   turnCount: number;
   benchPlacedThisTurn: number;
   swappedThisTurn: boolean;
+  /** このターンに自分の操作でした交代（SWAP）の回数（ミニアップデート①。RuleSet.swapsPerTurn まで） */
+  swapsThisTurn: number;
+  /** このターン、攻撃のサイコロの目をこの値にする（しょくけん。ミニアップデート①）。無ければ null。ターン終了で消える */
+  forcedDie: number | null;
   /** 準備中に選んだバトル場（相手にはまだ見せない） */
   setupChoice: string | null;
 };
@@ -226,8 +265,13 @@ export type EffectSourceData = {
 /** カードを選ぶ待ち（SPEC §4-5 ⑤。v2.0） */
 export type PendingChoice = {
   player: Side;
-  /** discard＝手札を捨てる／search＝山札から手札へ／switch＝ベンチの誰と交代するか */
-  kind: 'discard' | 'search' | 'switch';
+  /**
+   * discard＝手札を捨てる／search＝山札から手札へ／switch＝ベンチの誰と交代するか／
+   * benchTarget＝相手のベンチのどれにダメージを与えるか／recycle＝捨て場のどのアイテムを山札の上へ／hiddenBench＝手札のどのおてあげを裏向きでベンチへ（後の3つはミニアップデート①）
+   */
+  kind: 'discard' | 'search' | 'switch' | 'benchTarget' | 'recycle' | 'hiddenBench';
+  /** benchTarget の時のダメージの量（画面・CPU 用） */
+  amount?: number;
   /** 選ぶ枚数 */
   count: number;
   /** 選べるカード */
@@ -316,11 +360,13 @@ export type ActionType = Action['type'];
 // ---------------------------------------------------------------- イベント（SPEC §14-3）
 
 export type GameEvent =
-  | { type: 'DiceRolled'; purpose: 'order' | 'attack'; player: Side; value: number }
+  /** rolled：しょくけん（ミニアップデート①）で目が変わった時の、もとの目（value は変わった後の目） */
+  | { type: 'DiceRolled'; purpose: 'order' | 'attack'; player: Side; value: number; rolled?: number }
   | { type: 'Mulligan'; player: Side }
   | { type: 'Drew'; player: Side; uid: string }
   | { type: 'TurnStarted'; player: Side; turn: number }
-  | { type: 'BenchPlaced'; player: Side; uid: string }
+  /** faceDown：裏向きで出した（シノビ。ミニアップデート①。相手と観戦には何かを見せない） */
+  | { type: 'BenchPlaced'; player: Side; uid: string; faceDown?: boolean }
   /** byEffect：技の効果で交代した（交代の制限を受けない） */
   | { type: 'Swapped'; player: Side; toActive: string; toBench: string; byEffect?: boolean }
   | { type: 'ItemUsed'; player: Side; itemUid: string; targetUid: string | null }
@@ -356,7 +402,26 @@ export type GameEvent =
   | { type: 'GameOver'; winner: Side; reason: EndReason }
   // ↓ SPEC §14-3 に無いが、準備（バトル場を裏向きで同時に決める）の演出に必要なので追加
   | { type: 'ActiveChosen'; player: Side }
-  | { type: 'ActivesRevealed'; p1: string; p2: string };
+  | { type: 'ActivesRevealed'; p1: string; p2: string }
+  // ↓ ミニアップデート①
+  /** たぬき：相手のバトル場のおてあげ（fromUid）の moveIndex 番目の技を使う（fromUid が null なら何も起きない） */
+  | { type: 'MoveCopied'; uid: string; fromUid: string | null; moveIndex: number | null }
+  /** ベンチへのダメージを撃つ（このあと Damaged が続く） */
+  | { type: 'BenchShot'; uid: string; targetUid: string; amount: number }
+  /** 鏡を張った（until：この通算ターン番号のターンが終わるまで） */
+  | { type: 'MirrorSet'; uid: string; until: number }
+  /** 鏡でダメージを返す（uid の鏡から targetUid へ。このあと Damaged が続く） */
+  | { type: 'MirrorReflected'; uid: string; targetUid: string; amount: number }
+  /** 鏡が消えた（時間切れ・ベンチに戻った） */
+  | { type: 'MirrorEnded'; uid: string }
+  /** 攻撃力アップの値が変わった（さむらい。0 は消えた） */
+  | { type: 'PowerChanged'; uid: string; power: number }
+  /** このターンの攻撃のサイコロの目が決まった（しょくけん） */
+  | { type: 'DieForced'; player: Side; value: number }
+  /** 捨て場のアイテムを山札の一番上に置いた（リサイクル） */
+  | { type: 'Recycled'; player: Side; uid: string }
+  /** 裏向きのおてあげが表になった（battle＝バトル場に出た／damage＝ダメージを受けた／time＝3ターン目） */
+  | { type: 'Revealed'; uid: string; reason: 'battle' | 'damage' | 'time' };
 
 /** 不正な操作を弾いた理由 */
 export type RejectReason =
@@ -389,7 +454,14 @@ export type RejectReason =
   /** 手札が足りないので使えない（やばいつぼ） */
   | 'handTooSmall'
   /** 選び方が正しくない（枚数・選べないカード） */
-  | 'badChoice';
+  | 'badChoice'
+  // ↓ ミニアップデート①
+  /** 交代は1ターンに RuleSet.swapsPerTurn 回まで */
+  | 'swapLimit'
+  /** 捨て場にアイテムが無いので使えない（リサイクル） */
+  | 'noItemInDiscard'
+  /** 手札におてあげが無いので使えない（シノビ） */
+  | 'noOtegeInHand';
 
 export type ApplyResult = {
   state: GameState;

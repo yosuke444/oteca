@@ -1,6 +1,7 @@
 import {
   type Ctx,
   SIDES,
+  clearFieldBuffs,
   cloneState,
   defOf,
   drawOne,
@@ -13,9 +14,10 @@ import {
   other,
   otegeDefOf,
   promote,
+  reveal,
   rollDie,
 } from './core';
-import { applyChoice, clearLastingHeal, clearLastingOnBench, fireLasting, runEffect, runQueue } from './effects';
+import { applyChoice, clearLastingHeal, clearLastingOnBench, fireLasting, hiddenBenchOptions, recyclable, runEffect, runQueue } from './effects';
 import type {
   Action,
   ApplyResult,
@@ -132,6 +134,14 @@ export function validateAction(s: GameState, action: Action): RejectReason | nul
         if (ps.deck.length === 0) return 'deckEmpty';
         if (!ps.deck.some((u) => isSearchable(s, u))) return 'noSearchable';
       }
+      // リサイクル（ミニアップデート①）：自分の捨て場にアイテムが無い時は使えない
+      if (item.useCondition === 'discardHasItem' && recyclable(s, p, null).length === 0) return 'noItemInDiscard';
+      // シノビ（ミニアップデート①）：ベンチに出せない時（満員・このターンもう出した・手札におてあげが無い）は使えない
+      if (item.useCondition === 'canHiddenBench') {
+        if (ps.bench.length >= s.rules[p].benchMax) return 'benchFull';
+        if (ps.benchPlacedThisTurn >= s.rules[p].benchPlacePerTurn) return 'benchLimit';
+        if (hiddenBenchOptions(s, p).length === 0) return 'noOtegeInHand';
+      }
       // おてあげに使わないアイテム（ひきかえカード・やばいつぼ）
       if (!item.target) return action.targetUid === undefined ? null : 'badTarget';
       if (typeof action.targetUid !== 'string') return 'badTarget';
@@ -155,6 +165,8 @@ export function validateAction(s: GameState, action: Action): RejectReason | nul
     case 'SWAP': {
       if (!ps.active) return 'noActive';
       if (!ps.bench.includes(action.benchUid)) return 'notOnBench';
+      // 自分の操作でする交代は1ターンに swapsPerTurn 回まで（ミニアップデート①）
+      if (ps.swapsThisTurn >= s.rules[p].swapsPerTurn) return 'swapLimit';
       // 出したばかりのおてあげは交代でバトル場に出せない（SPEC §4-4）
       const placed = s.cards[action.benchUid].benchedOnTurn;
       if (placed !== null && ps.turnCount - placed < s.rules[p].swapCooldownTurns) return 'justPlaced';
@@ -278,11 +290,16 @@ function doSwap(ctx: Ctx, player: Side, benchUid: string): void {
   const i = ps.bench.indexOf(benchUid);
   // ベンチに戻るおてあげの持続ダメージ・持続回復は消える（ばくだんは残る。v2.5）
   clearLastingOnBench(ctx, oldActive);
+  // ベンチに戻ると鏡・攻撃力アップは消える（ミニアップデート①）
+  clearFieldBuffs(ctx, oldActive);
   ps.bench[i] = oldActive;
   ps.active = benchUid;
   ctx.s.cards[benchUid].benchedOnTurn = null;
   ps.swappedThisTurn = true;
+  ps.swapsThisTurn += 1;
   ctx.events.push({ type: 'Swapped', player, toActive: benchUid, toBench: oldActive });
+  // 裏向きのおてあげは、バトル場に出た時に表になる（ミニアップデート①）
+  reveal(ctx, benchUid, 'battle');
 }
 
 function doPromote(ctx: Ctx, player: Side, benchUid: string): void {
@@ -350,7 +367,14 @@ function startTurn(ctx: Ctx, player: Side): void {
   ps.turnCount += 1;
   ps.benchPlacedThisTurn = 0;
   ps.swappedThisTurn = false;
+  ps.swapsThisTurn = 0;
+  ps.forcedDie = null;
   ctx.events.push({ type: 'TurnStarted', player, turn: ps.turnCount });
+  // 裏向きのおてあげ（シノビ。ミニアップデート①）：出したターンを1ターン目として、持ち主の3ターン目が来たら表になる
+  for (const uid of ps.bench) {
+    const at = s.cards[uid].faceDown;
+    if (at !== null && ps.turnCount - at >= 2) reveal(ctx, uid, 'time');
+  }
 
   const n = s.rules[player].drawEveryNTurns;
   if (n > 0 && ps.turnCount % n === 0) drawOne(ctx, player);
@@ -381,6 +405,14 @@ function finishEndTurn(ctx: Ctx, player: Side, attacked: boolean, firstTurn = fa
   if (isOver(s)) return;
   processScheduled(ctx, 'end', player);
   if (isOver(s)) return;
+  // 鏡（しんじゅ。ミニアップデート①）：張った次の相手のターンが終わったら消える
+  for (const c of Object.values(s.cards)) {
+    if (c.mirrorUntil !== null && c.mirrorUntil <= s.turnNumber) {
+      c.mirrorUntil = null;
+      ctx.events.push({ type: 'MirrorEnded', uid: c.uid });
+    }
+  }
+  s.players[player].forcedDie = null;
 
   clearTurnBuffs(ctx);
   ctx.events.push(firstTurn ? { type: 'TurnEnded', player, attacked, firstTurn } : { type: 'TurnEnded', player, attacked });
@@ -404,6 +436,14 @@ const MOVE_STEP: Record<Effect['type'], number> = {
   overrideAttack: 9,
   scheduled: 9,
   faintLater: 9,
+  // ↓ ミニアップデート①（ベンチへのダメージは相手へのダメージの次。鏡・攻撃力アップは自分へのダメージの後＝倒れていたら付かない【仮】）
+  benchDamage: 2,
+  mirror: 9,
+  powerUp: 9,
+  copyOpponentMove: 9,
+  forceDie: 9,
+  recycle: 9,
+  hiddenBench: 9,
 };
 
 /**
@@ -421,15 +461,36 @@ function attack(ctx: Ctx, player: Side): boolean {
   const moveIndex = def.moves.findIndex((m) => m.faces.includes(value));
   if (moveIndex < 0) return false;
   ctx.events.push({ type: 'MoveSelected', uid, moveIndex });
-  // 持続ダメージ・ばくだんは「その時に攻撃を受けたおてあげ」に付く（SPEC §4-5 ②）
+  // 持続効果・ばくだんは「その時に攻撃を受けたおてあげ」に付く（SPEC §4-5 ②）
   const src: EffectSourceData = { kind: 'move', player, sourceUid: uid, hitUid: s.players[other(player)].active };
-  const effects = def.moves[moveIndex].effects;
+  const effects = copiedEffects(ctx, uid, def.moves[moveIndex].effects, value);
   const acts: QueuedEffect[] = effects
     .map((effect, i) => ({ effect, i }))
     .sort((a, b) => MOVE_STEP[a.effect.type] - MOVE_STEP[b.effect.type] || a.i - b.i)
     .map(({ effect }) => ({ effect, src, stage: 'act' }));
   const registers: QueuedEffect[] = effects.map((effect) => ({ effect, src, stage: 'register' }));
   return runQueue(ctx, [...acts, ...registers], { kind: 'endTurn', player, attacked: true });
+}
+
+/**
+ * たぬき（ミニアップデート①）：相手のバトル場のおてあげの、同じ目の技を、たぬきが使ったものとして使う
+ * （「自分に」「回復」「交代」はたぬきに起きる）。相手のバトル場もたぬき（相手の技も「まねる」）の時は何も起きない【仮】。
+ * まねる技でなければ、そのまま返す
+ */
+function copiedEffects(ctx: Ctx, uid: string, effects: Effect[], face: number): Effect[] {
+  if (!effects.some((e) => e.type === 'copyOpponentMove')) return effects;
+  const { s } = ctx;
+  const rest = effects.filter((e) => e.type !== 'copyOpponentMove');
+  const fromUid = s.players[other(s.cards[uid].owner)].active;
+  const from = fromUid ? otegeDefOf(s, fromUid) : undefined;
+  const i = from ? from.moves.findIndex((m) => m.faces.includes(face)) : -1;
+  const copied = from && i >= 0 ? from.moves[i].effects : [];
+  if (i < 0 || copied.some((e) => e.type === 'copyOpponentMove')) {
+    ctx.events.push({ type: 'MoveCopied', uid, fromUid, moveIndex: null });
+    return rest;
+  }
+  ctx.events.push({ type: 'MoveCopied', uid, fromUid, moveIndex: i });
+  return [...rest, ...copied];
 }
 
 /**

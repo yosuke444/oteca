@@ -38,9 +38,9 @@ function withCards(...defs: OtegeCardDef[]): CardDb {
   return db;
 }
 
-describe('E07b 全48種のデータ', () => {
-  it('全48種で、サイコロの目1〜6が過不足なく割り当てられている（技の無いアイテムを除く）', () => {
-    expect(CARD_LIST).toHaveLength(48);
+describe('E07b 全63種のデータ（ミニアップデート①で 48 → 63）', () => {
+  it('全63種で、サイコロの目1〜6が過不足なく割り当てられている（技の無いアイテムを除く）', () => {
+    expect(CARD_LIST).toHaveLength(63);
     for (const c of CARD_LIST) {
       if (c.kind !== 'otege') continue;
       const faces = c.moves.flatMap((m) => m.faces).sort((a, b) => a - b);

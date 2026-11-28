@@ -1,5 +1,5 @@
-import type { HTMLAttributes } from 'react';
-import { moveDamage } from '../../engine/effects';
+import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { damageBase, moveDamage } from '../../engine/effects';
 import { healBlocked } from '../../engine';
 import type { CardDef, CardInstance, GameState, OtegeCardDef } from '../../engine/types';
 import { DiceDoodle, StarDoodle } from '../common/Doodles';
@@ -64,7 +64,9 @@ export function BattleCard({
 }: BattleCardProps) {
   const lang = useLang();
   const { w, h } = CARD_SIZE[size];
-  const classes = `battle-card battle-card--${size} ${highlight ? 'is-highlight' : ''} ${selected ? 'is-selected' : ''} ${dim ? 'is-dim' : ''} ${className ?? ''}`;
+  // 鏡を張っている間（しんじゅ。ミニアップデート①）は、カードが鏡のように光を返す見た目
+  const mirror = def.kind === 'otege' && onField && card.mirrorUntil !== null;
+  const classes = `battle-card battle-card--${size} ${highlight ? 'is-highlight' : ''} ${selected ? 'is-selected' : ''} ${dim ? 'is-dim' : ''} ${mirror ? 'is-mirror' : ''} ${className ?? ''}`;
 
   if (def.kind === 'item') {
     const art = itemArtUrl(def);
@@ -132,6 +134,9 @@ function OtegeFace({
   const usedOnce = onField && view ? [...new Set(card.itemsUsed)].map((no) => view.cardDefs[no]).filter((d) => d?.kind === 'item' && d.oncePerOtege) : [];
   // きみょうなドリンクを使った：この対戦の間は回復できない（v2.7。交代しても消えない）
   const noHeal = onField && !!view && healBlocked(view, card.uid);
+  // ミニアップデート①：鏡の残りターン【仮】（張った自分のターンの間は2、相手のターンは1）・相手の今のバトル場（技の数値の計算用）
+  const mirrorLeft = onField && view && card.mirrorUntil !== null ? Math.max(1, card.mirrorUntil - view.turnNumber + 1) : null;
+  const oppActive = view ? view.players[card.owner === 'p1' ? 'p2' : 'p1'].active : null;
   return (
     <>
       {isSuper && (
@@ -188,6 +193,15 @@ function OtegeFace({
               {sortedEffects(m.effects).map((e, j) => {
                 const l = effectLabel(e, true);
                 if (e.type === 'damage' && preview && view) {
+                  // ミニアップデート①：手札の枚数・相手のHPで量が決まる技は、書き方はそのままで、このターン出る数値を横に
+                  if (e.perHandCard !== undefined || e.targetHpFraction || e.doubleIfTargetHpOver !== undefined) {
+                    const now = moveDamage(view, card, damageBase(view, e, card, oppActive));
+                    return (
+                      <span key={j} className="card-moves__effect is-damage">
+                        {l.text} <b className="card-moves__new num">={now}</b>
+                      </span>
+                    );
+                  }
                   // やいば等は今すぐの分にだけ効く（SPEC §4-5 ④）。持続の分（+ の後ろ）はそのまま
                   const now = moveDamage(view, card, e.amount);
                   if (now !== e.amount) {
@@ -220,7 +234,16 @@ function OtegeFace({
           </div>
         )}
       </RoughBox>
-      {/* バフのバッジ（やいば・ドリンク） */}
+      {/* 鏡のつや（しんじゅ。ミニアップデート①。発動の瞬間より弱く、ゆっくり光が流れる） */}
+      {mirrorLeft !== null && <span className="mirror-glass" aria-hidden />}
+      {/* バフのバッジ（やいば・ドリンク・攻撃力アップ） */}
+      {/* 攻撃力アップ（さむらい。ミニアップデート①。交代するまで続く今の値。HPの印の下） */}
+      {onField && view && card.power > 0 && (
+        <span className="buff-badge buff-badge--power" data-testid="power-badge">
+          <small>{tr.battle.powerMark}</small>
+          <b className="num">+{card.power}</b>
+        </span>
+      )}
       {onField && view && (card.attackAdd > 0 || card.attackOverride !== null) && (
         <div className="battle-card__badges">
           {card.attackOverride !== null && <span className="buff-badge buff-badge--drink">={card.attackOverride}</span>}
@@ -229,6 +252,20 @@ function OtegeFace({
             <span className={`buff-badge ${card.itemsThisTurn.some((no) => itemFxKind(view.cardDefs[no]) === 'weird') ? 'buff-badge--drink' : 'buff-badge--yaiba'}`}>+{card.attackAdd}</span>
           )}
         </div>
+      )}
+      {/* 鏡の残りターン：カードの横に青いペンで書き込む（変わるたびに、前の数字を消して書き直す。ミニアップデート①） */}
+      {mirrorLeft !== null && <MirrorCount n={mirrorLeft} label={tr.battle.mirrorAria(mirrorLeft)} />}
+      {/* 裏向きでベンチに出した（持ち主にだけ見える印。シノビ。ミニアップデート①） */}
+      {onField && view && card.faceDown !== null && (
+        <Sticky seed={`fd-${card.uid}`} color="purple" angle={6} className="face-down-mark">
+          {tr.battle.faceDownMark}
+        </Sticky>
+      )}
+      {/* このターンもう交代した：ベンチのおてあげは交代でバトル場に出せない（交代は1ターンに1回まで。ミニアップデート①） */}
+      {onField && view && size === 'bench' && swapDone(view, card) && !justPlaced(view, card) && (
+        <Sticky seed={`sw-${card.uid}`} color="blue" angle={-6} className="just-placed swap-done" data-testid="swap-done">
+          {tr.battle.swapDone}
+        </Sticky>
       )}
       {/* ベンチのおてあげは、ばくだんの札だけを小さく（バトル場の持続効果は、カードの横の表。v2.5） */}
       {onField && view && size === 'bench' && <BenchBomb view={view} uid={card.uid} />}
@@ -246,6 +283,40 @@ function OtegeFace({
         </svg>
       )}
     </>
+  );
+}
+
+/** このターンもう交代したので、ベンチのおてあげを交代で出せないか（ミニアップデート①。持ち主のメインの間だけ出す） */
+export function swapDone(view: GameState, card: CardInstance): boolean {
+  if (view.currentPlayer !== card.owner || view.phase !== 'main') return false;
+  const ps = view.players[card.owner];
+  return ps.bench.includes(card.uid) && ps.swapsThisTurn >= view.rules[card.owner].swapsPerTurn;
+}
+
+/**
+ * 鏡の残りターンの数字（青いペン）。数字が変わったら、前の数字を線で消してから新しい数字を書く（CSS の動き。演出スピード・演出をへらす に従う）
+ */
+function MirrorCount({ n, label }: { n: number; label: string }) {
+  const [old, setOld] = useState<number | null>(null);
+  const last = useRef(n);
+  useEffect(() => {
+    if (last.current === n) return;
+    setOld(last.current);
+    last.current = n;
+    const id = window.setTimeout(() => setOld(null), 900);
+    return () => window.clearTimeout(id);
+  }, [n]);
+  return (
+    <span className="mirror-count" aria-label={label} data-testid="mirror-count">
+      {old !== null && (
+        <span key={`o${old}`} className="mirror-count__num mirror-count__num--old num">
+          {old}
+        </span>
+      )}
+      <span key={`n${n}`} className={`mirror-count__num num ${old !== null ? 'is-rewrite' : 'is-write'}`}>
+        {n}
+      </span>
+    </span>
   );
 }
 

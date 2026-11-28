@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { isHandHidden } from '../../battle/spectate';
+import { isCardHidden, isHandHidden } from '../../battle/spectate';
 import type { BattleMode } from '../../battle/setup';
 import type { Action, GameState, Side } from '../../engine/types';
 import { BattleCard, CARD_SIZE } from '../../ui/card/BattleCard';
@@ -104,6 +104,14 @@ export function BattleBoard(p: Props) {
     const def = view.cardDefs[card.no];
     const { w, h } = CARD_SIZE[size];
     if (extra?.faceDown) return <CardBack key={uid} seed={`back-${uid}`} width={w} height={h} />;
+    // 裏向きでベンチに出したおてあげ（シノビ。ミニアップデート①）：相手と観戦には裏だけ（名前・HP も見せない）
+    if (isCardHidden(p.mode, card, me)) {
+      return (
+        <div key={uid} className={`battle-card battle-card--${size} battle-card--hidden`} style={{ width: w, height: h }} data-uid={uid} data-drop={extra?.dropKey ?? `card:${uid}`} data-testid="hidden-card">
+          <CardBack seed={`hidden-${uid}`} width={w} height={h} />
+        </div>
+      );
+    }
     const mine = card.owner === me;
     const isActiveTarget = size === 'active' && isTarget(`active:${me}`) && mine;
     return (
@@ -287,6 +295,12 @@ export function BattleBoard(p: Props) {
       <div className="battle-dice" data-zone="dice" aria-hidden>
         <DiceDoodle seed="dice-home" size={40} face={5} className="battle-dice__icon" />
         <span className="pencil">{tr.battle.diceZone}</span>
+        {/* しょくけん（ミニアップデート①）を使ったターン：このターンの目が決まっている印 */}
+        {view.phase === 'main' && view.players[view.currentPlayer].forcedDie !== null && (
+          <em className="battle-dice__forced red-pen" data-testid="die-forced">
+            {tr.battle.dieForcedMark(view.players[view.currentPlayer].forcedDie!)}
+          </em>
+        )}
       </div>
       <div className={`battle-draw ${draw.soon ? 'is-soon' : ''}`}>{draw.text}</div>
 

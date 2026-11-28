@@ -33,11 +33,16 @@ export function effectLabel(effect: Effect, compact = false): EffectLabel {
   const s = c.short;
   switch (effect.type) {
     case 'damage': {
+      // ミニアップデート①：基本値の決め方が変わる技（手札の枚数・相手のHPの割合・相手のHPが多い時は2倍）
+      if (effect.perHandCard !== undefined) return { text: (compact ? c.perHandDamageShort : c.perHandDamage)(effect.perHandCard), tone: 'damage' };
+      if (effect.targetHpFraction) return { text: (compact ? c.fractionShort : c.fraction)(effect.targetHpFraction[0], effect.targetHpFraction[1]), tone: 'damage' };
+      if (effect.doubleIfTargetHpOver !== undefined) return { text: (compact ? c.doubleIfOverShort : c.doubleIfOver)(effect.amount, effect.doubleIfTargetHpOver), tone: 'damage' };
       const now = effect.amount;
       if (now === 0 && !effect.then?.some((x) => x > 0)) return { text: compact ? s.nothing : c.nothing, tone: 'other' };
       return { text: c.damage(plusText(now, effect.then) ?? now), tone: 'damage' };
     }
     case 'heal':
+      if (effect.perHandCard !== undefined) return { text: (compact ? c.perHandHealShort : c.perHandHeal)(effect.perHandCard), tone: 'heal' };
       return { text: c.heal(plusText(effect.amount, effect.then) ?? effect.amount), tone: 'heal' };
     case 'selfDamage':
       return { text: (compact ? s.selfDamage : c.selfDamage)(plusText(effect.amount, effect.then) ?? effect.amount), tone: 'self' };
@@ -66,6 +71,21 @@ export function effectLabel(effect: Effect, compact = false): EffectLabel {
       return { text: c.overrideAttack(effect.value), tone: 'other' };
     case 'scheduled':
       return { text: c.later(effectLabel(effect.effect, compact).text), tone: 'other' };
+    // ↓ ミニアップデート①
+    case 'benchDamage':
+      return { text: (compact ? c.benchDamageShort : c.benchDamage)(effect.amount), tone: 'damage' };
+    case 'mirror':
+      return { text: compact ? c.mirrorShort : c.mirror, tone: 'other' };
+    case 'powerUp':
+      return { text: (compact ? c.powerUpShort : c.powerUp)(effect.amount), tone: 'other' };
+    case 'copyOpponentMove':
+      return { text: compact ? c.copyMoveShort : c.copyMove, tone: 'other' };
+    case 'forceDie':
+      return { text: c.forceDie(effect.value), tone: 'other' };
+    case 'recycle':
+      return { text: c.recycle, tone: 'other' };
+    case 'hiddenBench':
+      return { text: c.hiddenBench, tone: 'other' };
   }
 }
 
@@ -84,6 +104,14 @@ export function sortedEffects(effects: Effect[]): Effect[] {
     setHp: 9,
     overrideAttack: 9,
     scheduled: 9,
+    // ↓ ミニアップデート①（エンジンの処理順 MOVE_STEP と同じ）
+    benchDamage: 2,
+    mirror: 9,
+    powerUp: 9,
+    copyOpponentMove: 9,
+    forceDie: 9,
+    recycle: 9,
+    hiddenBench: 9,
   };
   return effects.map((e, i) => ({ e, i })).sort((a, b) => order[a.e.type] - order[b.e.type] || a.i - b.i).map(({ e }) => e);
 }

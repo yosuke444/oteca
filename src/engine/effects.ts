@@ -1,4 +1,4 @@
-import { type Ctx, dealDamage, discardCards, drawOne, heal, healBlocked, isInPlay, isOver, isSearchable, other, setHp } from './core';
+import { type Ctx, clearFieldBuffs, dealDamage, discardCards, drawOne, heal, healBlocked, isInPlay, isOver, isSearchable, other, reveal, roundTo5, setHp } from './core';
 import { shuffleInPlace } from './rng';
 import type {
   CardInstance,
@@ -24,26 +24,32 @@ export type EffectSource = EffectSourceData;
 type Handler<T extends EffectType> = (ctx: Ctx, effect: Extract<Effect, { type: T }>, src: EffectSource) => void;
 
 export const effectHandlers: { [T in EffectType]: Handler<T> } = {
-  /** 相手のバトル場にダメージ（技なら §4-5 ④の計算。0 なら何もしない） */
+  /**
+   * 相手のバトル場にダメージ（技なら §4-5 ④の計算。0 なら何もしない）。
+   * 鏡（しんじゅ。ミニアップデート①）を張ったおてあげが技でダメージを受けて生きていれば、半分を技を使ったおてあげに返す
+   */
   damage(ctx, effect, src) {
     const target = ctx.s.players[other(src.player)].active;
     if (!target) return;
     const attacker = ctx.s.cards[src.sourceUid];
-    const amount = src.kind === 'move' ? moveDamage(ctx.s, attacker, effect.amount) : effect.amount;
+    const base = src.kind === 'move' ? damageBase(ctx.s, effect, attacker, target) : effect.amount;
+    const amount = src.kind === 'move' ? moveDamage(ctx.s, attacker, base) : effect.amount;
     if (amount <= 0) return;
-    const bonus = src.kind === 'move' ? ruleBonus(ctx.s, attacker.owner, attacker.attackOverride ?? effect.amount) : 0;
+    const bonus = src.kind === 'move' ? ruleBonus(ctx.s, attacker.owner, attacker.attackOverride ?? base) : 0;
     dealDamage(ctx, target, amount, src.player, false, bonus);
+    if (src.kind === 'move') reflectByMirror(ctx, target, amount, src.sourceUid);
   },
 
   /** 回復（技なら自分自身、アイテムなら選んだ対象）。999 は最大まで（最大HPを超えないので同じ） */
   heal(ctx, effect, src) {
+    const amount = healAmount(ctx.s, effect, src.player);
     // 回復できないおてあげ（v2.7）：今すぐの回復が0で「あとから」だけの目（すりむ など）でも「×」を出す
-    if (effect.amount <= 0 && (effect.then ?? []).some((n) => n > 0) && healBlocked(ctx.s, targetOf(src)) && isInPlay(ctx.s, targetOf(src))) {
+    if (amount <= 0 && (effect.then ?? []).some((n) => n > 0) && healBlocked(ctx.s, targetOf(src)) && isInPlay(ctx.s, targetOf(src))) {
       ctx.events.push({ type: 'HealBlocked', uid: targetOf(src) });
       return;
     }
-    if (effect.amount <= 0) return;
-    heal(ctx, targetOf(src), effect.amount);
+    if (amount <= 0) return;
+    heal(ctx, targetOf(src), amount);
   },
 
   /**
@@ -119,6 +125,69 @@ export const effectHandlers: { [T in EffectType]: Handler<T> } = {
   /** HPを指定の値にする */
   setHp(ctx, effect, src) {
     setHp(ctx, targetOf(src), effect.value);
+  },
+
+  /**
+   * 相手のベンチの1体にダメージ（ミニアップデート①）：2体なら技を使った側が選ぶ・1体なら自動・0体なら何もしない。
+   * やいば・ドリンクの加算は乗らない。ルール補正（ボスの +10）も乗らない【仮】
+   */
+  benchDamage(ctx, effect, src) {
+    const bench = ctx.s.players[other(src.player)].bench;
+    const c = ctx.s.cards[src.sourceUid];
+    // 技を使ったおてあげが場にいない（返されたダメージで倒れた等）なら撃たない【仮】
+    if (effect.amount <= 0 || bench.length === 0 || !c || !isInPlay(ctx.s, c.uid) || c.hp <= 0) return;
+    if (bench.length === 1) {
+      shootBench(ctx, src.player, src.sourceUid, bench[0], effect.amount);
+      return;
+    }
+    requestChoice(ctx, { player: src.player, kind: 'benchTarget', count: 1, options: [...bench], sourceUid: src.sourceUid, amount: effect.amount });
+  },
+
+  /** 鏡（ミニアップデート①）：相手の次のターンが終わるまで。技を使ったおてあげがバトル場で生きている時だけ */
+  mirror(ctx, _effect, src) {
+    const c = ctx.s.cards[src.sourceUid];
+    if (!c || ctx.s.players[c.owner].active !== c.uid || c.hp <= 0) return;
+    c.mirrorUntil = ctx.s.turnNumber + 1;
+    ctx.events.push({ type: 'MirrorSet', uid: c.uid, until: c.mirrorUntil });
+  },
+
+  /** 攻撃力アップ（ミニアップデート①）：使うたびに重なる。ベンチに戻るか倒れるまで */
+  powerUp(ctx, effect, src) {
+    const c = ctx.s.cards[src.sourceUid];
+    if (!c || !isInPlay(ctx.s, c.uid) || c.hp <= 0 || effect.amount <= 0) return;
+    c.power += effect.amount;
+    ctx.events.push({ type: 'PowerChanged', uid: c.uid, power: c.power });
+  },
+
+  /** 相手の技を使う（たぬき）：技の中身は engine.ts の attack で入れ替える。ここでは何もしない */
+  copyOpponentMove() {},
+
+  /** このターンの攻撃のサイコロの目を決める（しょくけん。ミニアップデート①） */
+  forceDie(ctx, effect, src) {
+    ctx.s.players[src.player].forcedDie = effect.value;
+    ctx.events.push({ type: 'DieForced', player: src.player, value: effect.value });
+  },
+
+  /** 捨て場のアイテムを1枚選び、山札の一番上に置く（リサイクル。ミニアップデート①）。1枚なら自動【仮】 */
+  recycle(ctx, _effect, src) {
+    const options = recyclable(ctx.s, src.player, src.sourceUid);
+    if (options.length === 0) return;
+    if (options.length === 1) {
+      putOnDeckTop(ctx, src.player, options[0]);
+      return;
+    }
+    requestChoice(ctx, { player: src.player, kind: 'recycle', count: 1, options, sourceUid: src.sourceUid });
+  },
+
+  /** 手札のおてあげ1体を裏向きでベンチに出す（シノビ。ミニアップデート①）。1体なら自動【仮】 */
+  hiddenBench(ctx, _effect, src) {
+    const options = hiddenBenchOptions(ctx.s, src.player);
+    if (options.length === 0) return;
+    if (options.length === 1) {
+      placeHidden(ctx, src.player, options[0]);
+      return;
+    }
+    requestChoice(ctx, { player: src.player, kind: 'hiddenBench', count: 1, options, sourceUid: src.sourceUid });
   },
 
   /** 予約：このターンのダメージ上書き */
@@ -278,6 +347,9 @@ export function applyChoice(ctx: Ctx, uids: string[]): void {
   if (pc.kind === 'discard') discardCards(ctx, pc.player, uids, false);
   else if (pc.kind === 'search') takeFromDeck(ctx, pc.player, uids, pc.sourceUid);
   else if (pc.kind === 'switch') switchByEffect(ctx, pc.player, uids[0]);
+  else if (pc.kind === 'benchTarget') shootBench(ctx, pc.player, pc.sourceUid, uids[0], pc.amount ?? 0);
+  else if (pc.kind === 'recycle') putOnDeckTop(ctx, pc.player, uids[0]);
+  else if (pc.kind === 'hiddenBench') placeHidden(ctx, pc.player, uids[0]);
 }
 
 /**
@@ -289,7 +361,80 @@ export function applyChoice(ctx: Ctx, uids: string[]): void {
 export function moveDamage(s: GameState, attacker: CardInstance, base: number): number {
   const b = attacker.attackOverride ?? base;
   if (b <= 0) return 0;
-  return Math.max(0, b + attacker.attackAdd + ruleBonus(s, attacker.owner, b));
+  // 攻撃力アップ（さむらい。ミニアップデート①）も、今すぐのダメージが1以上の時だけ足す
+  return Math.max(0, b + attacker.attackAdd + attacker.power + ruleBonus(s, attacker.owner, b));
+}
+
+/**
+ * 技のダメージの基本値（ミニアップデート①）：アイテムの加算の前の量。
+ * 手札の枚数（しゃーく）→ 相手の残りHPの割合（すーぷ。5の倍数）→ 相手のHPが多い時は2倍（チーズ）。
+ * 「相手のHP」は技を受ける前の、その時の残りHP。画面の「このターン出る数値」と CPU の見積もりにも使う
+ */
+export function damageBase(s: GameState, effect: Extract<Effect, { type: 'damage' }>, attacker: CardInstance, targetUid: string | null): number {
+  let b = effect.amount;
+  if (effect.perHandCard !== undefined) b = effect.perHandCard * s.players[attacker.owner].hand.length;
+  const t = targetUid !== null ? s.cards[targetUid] : undefined;
+  if (effect.targetHpFraction) b = t ? roundTo5(t.hp * effect.targetHpFraction[0], effect.targetHpFraction[1]) : 0;
+  if (effect.doubleIfTargetHpOver !== undefined && t && t.hp > effect.doubleIfTargetHpOver) b *= 2;
+  return b;
+}
+
+/** 技の回復の量（ミニアップデート①：手札の枚数で決まる回復＝しゃーく。捨てる前の枚数） */
+export function healAmount(s: GameState, effect: Extract<Effect, { type: 'heal' }>, player: Side): number {
+  return effect.perHandCard !== undefined ? effect.perHandCard * s.players[player].hand.length : effect.amount;
+}
+
+/**
+ * 鏡で返す（しんじゅ。ミニアップデート①）：鏡を張ったおてあげ（uid）が、技でその場で amount のダメージを受けて生きていれば、
+ * 半分（5の倍数）を技を使ったおてあげ（attackerUid）に返す。返したダメージは、もう返されない（ここを通らないため）
+ */
+function reflectByMirror(ctx: Ctx, uid: string, amount: number, attackerUid: string): void {
+  const c = ctx.s.cards[uid];
+  if (!c || c.mirrorUntil === null || !isInPlay(ctx.s, uid) || c.hp <= 0 || isOver(ctx.s)) return;
+  const a = ctx.s.cards[attackerUid];
+  if (!a || a.owner === c.owner || !isInPlay(ctx.s, attackerUid) || a.hp <= 0) return;
+  const back = roundTo5(amount, 2);
+  if (back <= 0) return;
+  ctx.events.push({ type: 'MirrorReflected', uid, targetUid: attackerUid, amount: back });
+  dealDamage(ctx, attackerUid, back, c.owner);
+}
+
+/** ベンチへのダメージを撃つ（ミニアップデート①） */
+function shootBench(ctx: Ctx, player: Side, sourceUid: string, targetUid: string, amount: number): void {
+  if (amount <= 0 || !isInPlay(ctx.s, targetUid)) return;
+  ctx.events.push({ type: 'BenchShot', uid: sourceUid, targetUid, amount });
+  dealDamage(ctx, targetUid, amount, player);
+}
+
+/** リサイクルで選べるアイテム（自分の捨て場のアイテム。使っているリサイクル自身は除く【仮】） */
+export function recyclable(s: GameState, player: Side, selfUid: string | null): string[] {
+  return s.players[player].discard.filter((u) => u !== selfUid && s.cardDefs[s.cards[u]?.no]?.kind === 'item');
+}
+
+/** シノビで出せるおてあげ（手札のおてあげ） */
+export function hiddenBenchOptions(s: GameState, player: Side): string[] {
+  return s.players[player].hand.filter((u) => s.cardDefs[s.cards[u]?.no]?.kind === 'otege');
+}
+
+function putOnDeckTop(ctx: Ctx, player: Side, uid: string): void {
+  const ps = ctx.s.players[player];
+  if (!ps.discard.includes(uid)) return;
+  ps.discard = ps.discard.filter((u) => u !== uid);
+  ps.deck.unshift(uid);
+  ctx.events.push({ type: 'Recycled', player, uid });
+}
+
+/** 裏向きでベンチに出す（「ベンチに出せるのは1ターンに1体」に数える。出したばかりの交代の制限も同じ） */
+function placeHidden(ctx: Ctx, player: Side, uid: string): void {
+  const ps = ctx.s.players[player];
+  if (!ps.hand.includes(uid)) return;
+  ps.hand = ps.hand.filter((u) => u !== uid);
+  ps.bench.push(uid);
+  ps.benchPlacedThisTurn += 1;
+  const c = ctx.s.cards[uid];
+  c.benchedOnTurn = ps.turnCount;
+  c.faceDown = ps.turnCount;
+  ctx.events.push({ type: 'BenchPlaced', player, uid, faceDown: true });
 }
 
 /**
@@ -321,10 +466,13 @@ function switchByEffect(ctx: Ctx, player: Side, benchUid: string): void {
   const i = ps.bench.indexOf(benchUid);
   if (!oldActive || i < 0) return;
   clearLastingOnBench(ctx, oldActive);
+  // ベンチに戻ると鏡・攻撃力アップは消える（ミニアップデート①）
+  clearFieldBuffs(ctx, oldActive);
   ps.bench[i] = oldActive;
   ps.active = benchUid;
   ctx.s.cards[benchUid].benchedOnTurn = null;
   ctx.events.push({ type: 'Swapped', player, toActive: benchUid, toBench: oldActive, byEffect: true });
+  reveal(ctx, benchUid, 'battle');
 }
 
 function targetOf(src: EffectSource): string {

@@ -257,7 +257,7 @@ describe('⑥ CPU は回復できないおてあげに くすり・スポドリ�
 });
 
 describe('全体', () => {
-  it('プロトコル版数を上げた（18）', () => {
-    expect(protocolVersion).toBe(18);
+  it('プロトコル版数を上げた（18。ミニアップデート①で 19）', () => {
+    expect(protocolVersion).toBe(19);
   });
 });

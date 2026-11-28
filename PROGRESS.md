@@ -771,3 +771,15 @@
 - [x] 大会パック（packs.json taikai・contentsOf daily・青い袋に「たいかい」／「大会」）・セーブ形式12（ownedPacks・giftIds）・ガチャ画面の もっている パック・届いた演出「たいかいの さんかしょう」
 - [x] 管理画面「ギフトたいかいパック」・ギフトトロフィあげのまとめ入れ
 - [x] 確かめ：tests/giftPack.v27.test.ts・npm run test:worker・scripts/giftpack-e2e.mjs（贈ってから演出まで 約0.2秒）・scripts/trophy-gift-e2e.mjs
+
+## ミニアップデート①（交代の修正・新カード15枚。企画者の指示）
+
+- [x] 交代は1ターンに1回まで（RuleSet.swapsPerTurn・PlayerState.swapsThisTurn・弾く理由 swapLimit。くりだし・ぶんぶんぶん・ほっとどっぐの交代は数えない。CPU は合法手に出ないので守る。画面：ベンチに「こうたい ずみ」・押すと一言・ルール説明に「1ターンに1かい まで」）
+- [x] 新カード No 49〜63（cards.json）と新しい効果（damage の doubleIfTargetHpOver・targetHpFraction・perHandCard、heal の perHandCard、benchDamage・mirror・powerUp・copyOpponentMove・forceDie・recycle・hiddenBench）。端数 roundTo5。選ぶ待ち benchTarget・recycle・hiddenBench
+- [x] 裏向きのおてあげ（CardInstance.faceDown）：相手と観戦の画面・ログ・くわしく・選ぶ画面では見せない。CPU は見えない情報として決め直す（observe.ts）
+- [x] CPU（4つの強さ）：ベンチの対象選び・シノビ（ベンチに出す時に使う）・リサイクル・しょくけん（1の目がよい時だけ）・見積もり（estimate.ts）
+- [x] 演出（presets/mini1.ts）：鏡を張る・張っている間（つやと青い数字）・鏡で返す・ベンチへの弾幕・裏から表（煙。操作を止めない）・出目が1に・剣を研ぐ → 赤いオーラ。効果音8つ（recipes.ts）
+- [x] プロトコル版数19
+- [x] 確かめ：tests/mini1.test.ts（M00〜M63b）・tests/mini1.slow.test.ts（M99：4つの強さで新カードのデッキが決着まで）・C05 を63種に・scripts/shots-mini1.mjs（1280×720・844×390・演出をへらす・漢字）
+- [ ] 3つの新しいパック（トンチキフード・大海原・ザ・ジャパニーズ）は③で作る（①ではまだ手に入らない）
+- [ ] カードの絵（仮の絵で表示中。assets-original/cards/<カードの名前>.png に置いて prepare-art）

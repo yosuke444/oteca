@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Action, GameState, Side } from '../../engine/types';
 import { useT } from '../../i18n/useT';
 import { BattleCard } from '../../ui/card/BattleCard';
+import { CardBack } from '../../ui/card/CardBack';
 import { Dialog } from '../../ui/common/Dialog';
 import { RoughButton } from '../../ui/rough/RoughButton';
 
@@ -21,7 +22,21 @@ export function ChoosePanel({ view, me, onSubmit, onDetail }: { view: GameState;
   // 山札から選ぶ時は、山札のカードを全部（選べないものも）No の順に
   const shown = pc.kind === 'search' ? [...view.players[me].deck].sort((a, b) => view.cards[a].no - view.cards[b].no || (a < b ? -1 : 1)) : pc.options;
   const hasLocked = shown.some((u) => !pc.options.includes(u));
-  const title = pc.kind === 'discard' ? tr.battle.choose.discard(need) : pc.kind === 'search' ? tr.battle.choose.search(need) : tr.battle.choose.switch;
+  const C = tr.battle.choose;
+  const title =
+    pc.kind === 'discard'
+      ? C.discard(need)
+      : pc.kind === 'search'
+        ? C.search(need)
+        : pc.kind === 'benchTarget'
+          ? C.benchTarget(pc.amount ?? 0)
+          : pc.kind === 'recycle'
+            ? C.recycle
+            : pc.kind === 'hiddenBench'
+              ? C.hiddenBench
+              : C.switch;
+  // 相手の裏向きのおてあげ（シノビ。ミニアップデート①）は、選ぶ時も裏のまま
+  const hidden = (uid: string) => view.cards[uid].owner !== me && view.cards[uid].faceDown !== null;
   const toggle = (uid: string) =>
     setPicked((cur) => (cur.includes(uid) ? cur.filter((u) => u !== uid) : need === 1 ? [uid] : cur.length < need ? [...cur, uid] : cur));
   return (
@@ -60,10 +75,16 @@ export function ChoosePanel({ view, me, onSubmit, onDetail }: { view: GameState;
               onClick={() => (locked ? setWarn((n) => n + 1) : toggle(uid))}
               onContextMenu={(e) => {
                 e.preventDefault();
-                onDetail(uid);
+                if (!hidden(uid)) onDetail(uid);
               }}
             >
-              <BattleCard def={def} card={card} size="hand" view={view} onField={pc.kind === 'switch'} highlight={on} selected={on} />
+              {hidden(uid) ? (
+                <span className={`choose-panel__back ${on ? 'is-picked' : ''}`}>
+                  <CardBack seed={`choose-back-${uid}`} width={110} height={154} />
+                </span>
+              ) : (
+                <BattleCard def={def} card={card} size="hand" view={view} onField={pc.kind === 'switch' || pc.kind === 'benchTarget'} highlight={on} selected={on} />
+              )}
             </button>
           );
         })}

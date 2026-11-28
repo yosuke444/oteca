@@ -322,6 +322,81 @@ export const RECIPES: Record<string, Recipe> = {
       sparkle(0.3, 0.3, 6, 0.05),
     ],
   },
+  // ↓ ミニアップデート①
+  // 鏡を張る・鏡で返す前の光：ガラスの「キラーン」（高い金属の響き＋上がる粒＋きらきら）
+  se_mirror: {
+    gain: 0.75,
+    layers: [
+      { src: 'sine', gain: 0.3, freq: [2637, 2640], partials: [1, 2.02, 3.01, 4.1], env: { a: 0.002, d: 1.1, s: 0, r: 0.35 }, reverb: 0.5, reverbLong: true },
+      { src: 'sine', gain: 0.22, freq: [1320, 3950], freqTime: 0.18, env: { a: 0.002, d: 0.2, s: 0, r: 0.05 } },
+      { src: 'triangle', gain: 0.16, env: { a: 0.003, d: 0.1, s: 0.4, r: 0.25 }, notes: [{ t: 0.05, f: N.E6, d: 0.1 }, { t: 0.12, f: N.G6, d: 0.1 }, { t: 0.19, f: N.C7, d: 0.35 }], reverb: 0.4 },
+      { src: 'white', gain: 0.1, filter: { type: 'highpass', freq: [8000, 6000], time: 0.4 }, env: { a: 0.01, d: 0.4, s: 0, r: 0.1 }, pan: [-0.5, 0.5] },
+      sparkle(0.12, 0.7, 22, 0.08),
+    ],
+  },
+  // 鏡でダメージを返す：数字が飛ぶ「ヒュンッ」＋ガラスがはね返す「キンッ」
+  se_mirror_back: {
+    gain: 0.8,
+    layers: [
+      { src: 'white', gain: 0.4, filter: { type: 'bandpass', freq: [1200, 5200], q: 1.3, time: 0.35 }, env: { a: 0.02, d: 0.32, s: 0, r: 0.05 }, pan: [-0.6, 0.6] },
+      { src: 'sine', gain: 0.32, freq: [3135, 3130], partials: [1, 1.5, 2.76], env: { a: 0.001, d: 0.5, s: 0, r: 0.2 }, reverb: 0.4 },
+      { src: 'square', gain: 0.08, freq: [1800, 2400], freqTime: 0.05, filter: { type: 'lowpass', freq: [5000, 5000] }, env: { a: 0.001, d: 0.06, s: 0, r: 0.02 } },
+      sparkle(0.05, 0.4, 12, 0.06),
+    ],
+  },
+  // 弾幕をためる：低い「ウゥゥン」が上がっていく＋ザワザワ
+  se_barrage_charge: {
+    gain: 0.7,
+    layers: [
+      { src: 'sawtooth', gain: 0.2, freq: [110, 440], freqTime: 0.5, curve: 'exp', partials: [1, 1.01], filter: { type: 'lowpass', freq: [400, 2600], time: 0.5 }, env: { a: 0.08, d: 0.45, s: 0, r: 0.05 }, drive: 0.25 },
+      { src: 'pink', gain: 0.22, filter: { type: 'bandpass', freq: [500, 2400], q: 1.4, time: 0.5 }, env: { a: 0.1, d: 0.45, s: 0, r: 0.05 } },
+      { src: 'sine', gain: 0.2, freq: [880, 1760], freqTime: 0.5, env: { a: 0.002, d: 0.04, s: 0, r: 0.02 }, grains: { count: 8, spread: 0.45, jitter: 0.3, pitchJitter: 0.1 } },
+    ],
+  },
+  // 弾幕：赤い弾が「ダダダダッ」（短い破裂の粒を並べる）
+  se_barrage: {
+    gain: 0.85,
+    layers: [
+      { src: 'white', gain: 0.5, filter: { type: 'bandpass', freq: [2400, 900], q: 1.1, time: 0.05 }, env: { a: 0.001, d: 0.05, s: 0, r: 0.02 }, grains: { count: 10, spread: 0.5, jitter: 0.15, gainJitter: 0.3 }, pan: [-0.3, 0.3] },
+      { src: 'sine', gain: 0.45, freq: [260, 70], freqTime: 0.06, env: { a: 0.001, d: 0.07, s: 0, r: 0.02 }, grains: { count: 10, spread: 0.5, jitter: 0.15, gainJitter: 0.3 } },
+      { src: 'square', gain: 0.07, freq: [1400, 500], freqTime: 0.05, filter: { type: 'lowpass', freq: [3000, 1500] }, env: { a: 0.001, d: 0.04, s: 0, r: 0.01 }, grains: { count: 10, spread: 0.5, jitter: 0.2, pitchJitter: 0.2 } },
+    ],
+  },
+  // 煙が出る：「ドロン」（低い ぽわん＋もくもくしたノイズ）
+  se_smoke: {
+    gain: 0.75,
+    layers: [
+      { src: 'sine', gain: 0.5, freq: [320, 90], freqTime: 0.25, env: { a: 0.003, d: 0.3, s: 0, r: 0.08 } },
+      { src: 'brown', gain: 0.4, filter: { type: 'lowpass', freq: [1800, 300], time: 0.6 }, env: { a: 0.02, d: 0.7, s: 0, r: 0.2 }, reverb: 0.3 },
+      { src: 'pink', gain: 0.18, filter: { type: 'bandpass', freq: [900, 400], q: 0.8, time: 0.6 }, env: { a: 0.05, d: 0.6, s: 0, r: 0.2 }, pan: [-0.4, 0.4] },
+    ],
+  },
+  // サイコロが光に包まれて目が変わる：「ピカーッ」（上がるうなり＋鈴）
+  se_die_glow: {
+    gain: 0.75,
+    layers: [
+      { src: 'sine', gain: 0.25, freq: [660, 1980], freqTime: 0.5, curve: 'exp', partials: [1, 1.5, 2], env: { a: 0.05, d: 0.5, s: 0.3, r: 0.4 }, reverb: 0.45, reverbLong: true },
+      { src: 'triangle', gain: 0.2, env: { a: 0.003, d: 0.15, s: 0.4, r: 0.3 }, notes: [{ t: 0.45, f: N.C6, d: 0.12 }, { t: 0.55, f: N.G6, d: 0.4 }], reverb: 0.4 },
+      sparkle(0.4, 0.6, 18, 0.08),
+    ],
+  },
+  // 剣を研ぐ：砥石の上を刃がすべる「シャッ」（3回）
+  se_sharpen: {
+    gain: 0.75,
+    layers: [
+      { src: 'white', gain: 0.5, filter: { type: 'bandpass', freq: [3200, 5200], q: 2.2, time: 0.12 }, env: { a: 0.02, d: 0.12, s: 0, r: 0.03 }, grains: { count: 3, spread: 0.5, jitter: 0.05, gainJitter: 0.15 }, pan: [-0.3, 0.3] },
+      { src: 'sine', gain: 0.18, freq: [3520, 3500], partials: [1, 1.41, 2.13], env: { a: 0.002, d: 0.35, s: 0, r: 0.1 }, delay: 0.1, grains: { count: 3, spread: 0.5, jitter: 0.05 }, reverb: 0.3 },
+    ],
+  },
+  // 赤いオーラ：炎の「ボウッ メラメラ」
+  se_aura: {
+    gain: 0.8,
+    layers: [
+      { src: 'brown', gain: 0.55, filter: { type: 'lowpass', freq: [600, 2400], time: 0.15 }, env: { a: 0.01, d: 0.6, s: 0, r: 0.2 }, drive: 0.3 },
+      { src: 'pink', gain: 0.25, filter: { type: 'bandpass', freq: [1400, 700], q: 0.9, time: 0.6 }, env: { a: 0.002, d: 0.04, s: 0, r: 0.02 }, grains: { count: 12, spread: 0.6, jitter: 0.6, gainJitter: 0.5 }, pan: [-0.5, 0.5] },
+      { src: 'sawtooth', gain: 0.1, freq: [90, 70], partials: [1, 1.02], filter: { type: 'lowpass', freq: [500, 300] }, env: { a: 0.02, d: 0.5, s: 0, r: 0.1 } },
+    ],
+  },
   // ターン開始：上がる2音のチャイム
   se_turn_start: {
     gain: 0.7,

@@ -34,10 +34,15 @@ export function cardName(view: GameState, uid: string): string {
  */
 export function logLine(e: GameEvent, view: GameState, names: Record<Side, string>, viewer: Side | 'none' | null = null): string | null {
   const L = t().battle.log;
-  const nm = (uid: string) => cardName(view, uid);
+  // 裏向きのおてあげ（シノビ。ミニアップデート①）の名前は、持ち主のほかには見せない（観戦にも）
+  const nm = (uid: string) => {
+    const c = view.cards[uid];
+    return c && c.faceDown !== null && viewer !== null && viewer !== c.owner ? L.hiddenCard : cardName(view, uid);
+  };
   switch (e.type) {
     case 'DiceRolled':
-      return e.purpose === 'order' ? L.orderDice(names[e.player], e.value) : L.attackDice(e.value);
+      if (e.purpose === 'order') return L.orderDice(names[e.player], e.value);
+      return e.rolled !== undefined ? L.attackDiceForced(e.rolled, e.value) : L.attackDice(e.value);
     case 'Mulligan':
       return L.mulligan(names[e.player]);
     case 'Drew':
@@ -45,6 +50,8 @@ export function logLine(e: GameEvent, view: GameState, names: Record<Side, strin
     case 'TurnStarted':
       return L.turn(names[e.player], e.turn);
     case 'BenchPlaced':
+      // 裏向き（シノビ。ミニアップデート①）：相手と観戦には何を出したか見せない
+      if (e.faceDown && viewer !== null && viewer !== e.player) return L.benchHidden(names[e.player]);
       return L.bench(nm(e.uid));
     case 'Swapped':
       return L.swap(nm(e.toActive), nm(e.toBench));
@@ -82,6 +89,24 @@ export function logLine(e: GameEvent, view: GameState, names: Record<Side, strin
       return e.lasting.targetUid !== null ? L.lasting(nm(e.lasting.targetUid)) : L.lasting(names[e.lasting.holder]);
     case 'LastingCleared':
       return e.reason === 'noHeal' ? L.lastingHealCleared(nm(e.uid)) : L.lastingCleared(nm(e.uid));
+    // ↓ ミニアップデート①
+    case 'MoveCopied':
+      return e.moveIndex !== null && e.fromUid ? L.copy(nm(e.uid), nm(e.fromUid)) : L.copyFail(nm(e.uid));
+    case 'MirrorSet':
+      return L.mirror(nm(e.uid));
+    case 'MirrorReflected':
+      return L.mirrorBack(nm(e.uid), e.amount);
+    case 'MirrorEnded':
+      return L.mirrorEnd(nm(e.uid));
+    case 'PowerChanged':
+      return e.power > 0 ? L.power(nm(e.uid), e.power) : null;
+    case 'DieForced':
+      return L.dieForced(names[e.player], e.value);
+    case 'Recycled':
+      return L.recycled(names[e.player], nm(e.uid));
+    case 'Revealed':
+      // 持ち主にはもう見えていたので、相手と観戦にだけ
+      return viewer === null || viewer !== view.cards[e.uid]?.owner ? L.revealed(cardName(view, e.uid)) : null;
     default:
       return null;
   }

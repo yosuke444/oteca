@@ -24,6 +24,7 @@ import { BattleBoard, type BoardSel } from './BattleBoard';
 import { logLine, rejectText, useItemReason } from './battleText';
 import { createControllers } from './controllersFor';
 import { useSpectateBattle } from './useSpectateBattle';
+import { isCardHidden } from '../../battle/spectate';
 import { endSpectator } from '../../net/online';
 import type { AdminPayload } from '../Admin/AdminScene';
 import { type SpectatePayload, finishedGames } from '../Admin/SpectateScene';
@@ -795,6 +796,8 @@ export function BattleScene({ setup: setupProp, guide }: { setup?: BattleSetup; 
         onTapCard={onTapCard}
         onTapZone={onTapZone}
         onLongPress={(uid) => {
+          // 裏向きのおてあげ（シノビ。ミニアップデート①）は、相手と観戦には見せない
+          if (isCardHidden(setup.mode, view.cards[uid], me)) return;
           setDetailUid(uid);
           guide?.driver.longPressed(uid);
         }}

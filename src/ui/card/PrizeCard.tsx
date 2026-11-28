@@ -22,6 +22,9 @@ export function PrizeCard({ def, seed, width, className }: { def: CardDef; seed:
     itemsThisTurn: [],
     itemsUsed: [],
     benchedOnTurn: null,
+    faceDown: null,
+    mirrorUntil: null,
+    power: 0,
   };
   return (
     <div className={`prize-card ${className ?? ''}`} style={{ width: base.w * k, height: base.h * k }} data-card-no={def.no}>

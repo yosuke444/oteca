@@ -109,6 +109,9 @@ export function arrange(state: GameState, side: Side, layout: Layout): GameState
     c.itemsThisTurn = [];
     c.itemsUsed = [];
     c.benchedOnTurn = null;
+    c.faceDown = null;
+    c.mirrorUntil = null;
+    c.power = 0;
   }
   return s;
 }

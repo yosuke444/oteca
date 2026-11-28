@@ -10,5 +10,13 @@ export function isHandHidden(mode: BattleMode, side: Side, me: Side): boolean {
   return mode === 'spectate' || side !== me;
 }
 
+/**
+ * 裏向きでベンチに出したおてあげ（シノビ。ミニアップデート①）を、この人の画面では裏だけ見せるか。
+ * 相手と観戦の画面では裏（名前・HP も見せない）。持ち主には見える
+ */
+export function isCardHidden(mode: BattleMode, card: { owner: Side; faceDown: number | null } | undefined, me: Side): boolean {
+  return !!card && card.faceDown !== null && (mode === 'spectate' || card.owner !== me);
+}
+
 /** 観戦の時の下側（先攻 p1） */
 export const SPECTATE_BOTTOM: Side = 'p1';

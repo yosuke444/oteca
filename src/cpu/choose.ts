@@ -40,6 +40,11 @@ export function chooseAction(s: GameState, side: Side): Extract<Action, { type: 
       // 交代先：倒されにくく、価値の高いおてあげ
       return (1 - threat(s, side, uid, 10)) * 100 + otegeValue(s, uid) * 0.1;
     }
+    if (pc.kind === 'benchTarget') {
+      // ベンチへのダメージ（ミニアップデート①）：倒せるおてあげ → HPが少ない（倒しやすい）おてあげ。同じなら価値の高い方
+      const c = s.cards[uid];
+      return (c.hp <= (pc.amount ?? 0) ? 1000 : 0) - c.hp + otegeValue(s, uid) * 0.01;
+    }
     return cardValue(s, side, uid);
   };
   const ranked = [...pc.options].sort((a, b) => score(b) - score(a) || (a < b ? -1 : 1));
