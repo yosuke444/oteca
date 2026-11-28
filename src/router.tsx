@@ -11,6 +11,8 @@ export type RouteId =
   | 'deck'
   | 'lobby'
   | 'cpu'
+  /** 特別対戦イベント（ミニアップデート③） */
+  | 'event'
   | 'battle'
   | 'result'
   | 'settings'

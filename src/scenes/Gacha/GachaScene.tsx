@@ -5,7 +5,7 @@ import { useGiftHold } from '../../online/giftHold';
 import { flushSync } from 'react-dom';
 import { audio } from '../../audio/audioManager';
 import { CARD_DB, cardById } from '../../data/cards';
-import { type PackDef, SHOP_PACKS, packName } from '../../data/packs';
+import { type PackDef, PACK_DATA, SHOP_PACKS, packName } from '../../data/packs';
 import { consumeOwnedPack, drawOwnedPack, ownedPackList } from '../../gift/ownedPacks';
 import { addDailyProgress, dailyPack } from '../../daily/daily';
 import { addDailyNotice } from '../../daily/noticeStore';
@@ -35,7 +35,11 @@ export type DailyRun = { bags: Bag[]; results: PullResult[]; coinsBefore: number
 /**
  * 画面に渡す値。daily：デイリーミッションの報酬のデイリーパックを開ける（SPEC §7 S17）
  */
-export type GachaPayload = { daily?: DailyRun } | null;
+export type GachaPayload = {
+  daily?: DailyRun;
+  /** 特別対戦イベントで勝った時の袋を開ける（ミニアップデート③。カードは足してある） */
+  event?: { packId: string; bags: Bag[]; results: PullResult[] };
+} | null;
 
 /** offer が null はデイリーパック（買ったのではない） */
 type Run = { pack: PackDef; packIndex: number; offer: Offer | null; bags: Bag[]; results: PullResult[] };
@@ -52,10 +56,18 @@ export function GachaScene() {
   // チュートリアルの延長の中は、案内しているパック（元祖パック）から
   const [index, setIndex] = useState(() => (postState().active ? Math.max(0, packs.findIndex((p) => p.id === TUTORIAL_PACK)) : 0));
   const daily = guide?.daily ?? null;
-  const [view, setView] = useState<'shop' | 'open' | 'summary'>(daily ? 'open' : 'shop');
+  const eventRun = guide?.event ?? null;
+  const eventPackDef = eventRun ? PACK_DATA.packs.find((p) => p.id === eventRun.packId) : undefined;
+  const [view, setView] = useState<'shop' | 'open' | 'summary'>(daily || eventPackDef ? 'open' : 'shop');
   // 袋を開けている間は、トロフィあげが届いた演出を出さない（v2.7。終わってから）
   useGiftHold('gacha', view === 'open');
-  const [run, setRun] = useState<Run | null>(() => (daily ? { pack: dailyPack(), packIndex: -1, offer: null, bags: daily.bags, results: daily.results } : null));
+  const [run, setRun] = useState<Run | null>(() =>
+    daily
+      ? { pack: dailyPack(), packIndex: -1, offer: null, bags: daily.bags, results: daily.results }
+      : eventRun && eventPackDef
+        ? { pack: eventPackDef, packIndex: -1, offer: null, bags: eventRun.bags, results: eventRun.results }
+        : null,
+  );
   /** デイリーパックの50コインは、まとめ画面に出てから飛んでくる。それまでコイン表示は前の枚数 */
   const [heldCoins, setHeldCoins] = useState<number | null>(daily ? daily.coinsBefore : null);
   const [contents, setContents] = useState(false);
@@ -273,9 +285,11 @@ export function GachaScene() {
           simple={
             daily
               ? { label: tr.daily.toMenu, onClose: () => go('menu'), onShown: (from) => landDailyCoins(from) }
-              : tutorial
-                ? { label: tr.tutorial.toDeck, onClose: () => go('deck'), onShown: () => {}, testId: 'gacha-tutorial-deck' }
-                : undefined
+              : eventRun
+                ? { label: tr.common.toMenu, onClose: () => go('menu'), onShown: () => {}, testId: 'gacha-event-close' }
+                : tutorial
+                  ? { label: tr.tutorial.toDeck, onClose: () => go('deck'), onShown: () => {}, testId: 'gacha-tutorial-deck' }
+                  : undefined
           }
           canAgain={!!run.offer && canAfford(save, run.offer)}
           onNoCoins={noCoins}

@@ -30,9 +30,7 @@ describe('① パックの枠はカードの種類（cards.json）と合って�
 
   it('限定カード以外のスーパーおてあげは、どれかのパックのスーパーの枠に入っている', () => {
     const inSuper = new Set(PACK_DATA.packs.flatMap((p) => p.super));
-    // ミニアップデート①の No 49〜63 は、③の特別対戦イベントで作る3つのパックに入る（①の時点では、まだどのパックにも無い）
-    const eventOnly = (no: number) => no >= 49 && no <= 63;
-    for (const c of CARD_LIST) if (c.kind === 'otege' && c.rarity === 'super' && !PACK_DATA.limited.includes(c.id) && !c.id.startsWith('trophy') && !eventOnly(c.no)) expect(inSuper.has(c.id), c.id).toBe(true);
+    for (const c of CARD_LIST) if (c.kind === 'otege' && c.rarity === 'super' && !PACK_DATA.limited.includes(c.id) && !c.id.startsWith('trophy')) expect(inSuper.has(c.id), c.id).toBe(true);
   });
 
   it('枠と種類がずれた packs.json は読み込みで止まる（通常の枠にスーパー・スーパーの枠に通常）', () => {

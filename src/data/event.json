@@ -1,0 +1,13 @@
+{
+  "_comment": "特別対戦イベント（ミニアップデート③）。enabled を false にすると、メニューのポップと画面を出さない（ここ1か所で切り替える）。id はイベントごとに変える（セーブの eventPlayed と比べて、挑戦したかを見る）。deck はカードの id と枚数。packs の順が、パックを選ぶ画面の並び",
+  "version": 1,
+  "enabled": true,
+  "id": "mini2026",
+  "cpuLevel": "strong",
+  "bags": 3,
+  "packs": [
+    { "pack": "ounabara", "style": "tank", "deck": [["shark", 1], ["shinju", 2], ["sounan", 3], ["kurage", 3], ["recycle", 2], ["kusuri", 4]] },
+    { "pack": "japanese", "style": "attack", "deck": [["hanabi", 1], ["tanuki", 2], ["soba", 3], ["samurai", 3], ["shinobi", 3], ["supodori", 3]] },
+    { "pack": "tonchiki", "style": "special", "deck": [["hotdog", 1], ["gyuniku", 2], ["soup", 3], ["cheese", 3], ["shokuken", 2], ["himitsu_yaiba", 4]] }
+  ]
+}

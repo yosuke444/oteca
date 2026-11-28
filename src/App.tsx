@@ -25,6 +25,7 @@ import { ResultScene } from './scenes/Result/ResultScene';
 import { DebugScene } from './scenes/Debug/DebugScene';
 import { LobbyScene } from './scenes/Lobby/LobbyScene';
 import { CpuScene } from './scenes/Cpu/CpuScene';
+import { EventScene } from './scenes/Event/EventScene';
 import { FxTestScene } from './scenes/Debug/FxTestScene';
 import { SoundTestScene } from './scenes/Debug/SoundTestScene';
 import { CardLabScene } from './scenes/Debug/CardLabScene';
@@ -58,6 +59,7 @@ const ROUTES: Record<RouteId, ComponentType> = {
   deck: DeckEditScene,
   lobby: LobbyScene,
   cpu: CpuScene,
+  event: EventScene,
   battle: BattleScene,
   result: ResultScene,
   settings: SettingsScene,

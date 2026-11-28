@@ -38,14 +38,17 @@ export function offerById(id: string): Offer | undefined {
   return DRAW.offers.find((o) => o.id === id);
 }
 
-/** ふだんの袋がスーパーおてあげの確率（そのパックにスーパーが無ければ 0。デイリーパック） */
+/** ふだんの袋がスーパーおてあげの確率（そのパックにスーパーが無ければ 0。デイリーパック）。パックの superRate があればそれ（ミニアップデート③） */
 export function superRate(pack: PackDef, rules: DrawRules = DRAW): number {
-  return pack.super.length > 0 ? rules.superRate : 0;
+  return pack.super.length > 0 ? (pack.superRate ?? rules.superRate) : 0;
 }
 
-/** 中身がノーマルの袋が光る確率（光った袋のスーパー率が 50% になる値：glowRate × superRate ÷ (1 − superRate)） */
-export function normalGlowRate(rules: DrawRules = DRAW): number {
-  return (rules.glowRate * rules.superRate) / (1 - rules.superRate);
+/**
+ * 中身がノーマルの袋が光る確率（光った袋のスーパー率が 50% になる値：glowRate × superRate ÷ (1 − superRate)）。
+ * sr はそのパックのスーパーの確率（特別対戦イベントのパックは 12%。ミニアップデート③）
+ */
+export function normalGlowRate(rules: DrawRules = DRAW, sr: number = rules.superRate): number {
+  return (rules.glowRate * sr) / (1 - sr);
 }
 
 /** パックの中のカード1枚が、ふだんの袋1つで出る確率（「なかみ」パネル用。SPEC §7 S09）。スーパー・ノーマルそれぞれの中では同じ確率 */
@@ -70,9 +73,10 @@ function pickFrom(ids: string[], rand: Rand, sr: boolean): Pull {
  */
 export function drawBag(pack: PackDef, rand: Rand, rules: DrawRules = DRAW, opts: { guaranteed?: boolean; glows?: boolean } = {}): Bag {
   if (opts.guaranteed && pack.super.length > 0) return { card: pickFrom(pack.super, rand, true), glow: true, guaranteed: true };
-  const isSuper = rand() < superRate(pack, rules);
+  const sr = superRate(pack, rules);
+  const isSuper = rand() < sr;
   const card = isSuper ? pickFrom(pack.super, rand, true) : pickFrom(pack.normal, rand, false);
-  const glow = opts.glows !== false && rand() < (isSuper ? rules.glowRate : normalGlowRate(rules));
+  const glow = opts.glows !== false && rand() < (isSuper ? rules.glowRate : normalGlowRate(rules, sr));
   return { card, glow, guaranteed: false };
 }
 
@@ -81,7 +85,7 @@ export function drawBag(pack: PackDef, rand: Rand, rules: DrawRules = DRAW, opts
  * 売らないパック（デイリーパック）の袋は光らせない
  */
 export function drawBags(pack: PackDef, bags: number, rand: Rand, rules: DrawRules = DRAW, lastBagSuper = false): Bag[] {
-  const glows = pack.purchasable !== false;
+  const glows = pack.glows ?? pack.purchasable !== false;
   const out: Bag[] = [];
   for (let i = 0; i < bags; i++) out.push(drawBag(pack, rand, rules, { guaranteed: lastBagSuper && i === bags - 1, glows }));
   return out;

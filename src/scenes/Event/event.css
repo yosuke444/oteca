@@ -1,0 +1,57 @@
+/* 特別対戦イベント（ミニアップデート③）：パックを選ぶ画面 */
+.event-scene__packs {
+  position: absolute;
+  left: 120px;
+  right: 120px;
+  top: 200px;
+  display: flex;
+  justify-content: center;
+  gap: 56px;
+}
+.event-scene__pack {
+  min-width: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.event-scene__pack:hover,
+.event-scene__pack:focus-visible {
+  transform: translateY(-6px) rotate(-2deg);
+}
+.event-scene__art {
+  display: block;
+  width: 170px;
+  height: 255px;
+}
+.event-scene__name {
+  font-size: 26px;
+  white-space: nowrap;
+}
+.event-scene__style {
+  font-size: 20px;
+  white-space: nowrap;
+}
+.event-scene__note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 36px;
+  text-align: center;
+  font-size: 20px;
+}
+/* 袋の上の名前（仮の絵）：この画面の袋は小さいので、名前も小さく */
+.event-scene__art .pack-art__name {
+  font-size: 20px;
+  word-break: normal;
+}
+.event-scene .cpu-scene__ask {
+  left: 40px;
+}

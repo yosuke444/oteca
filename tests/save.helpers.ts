@@ -38,6 +38,8 @@ export function randomSave(seed: number): SaveData {
     giftIds: Array.from({ length: r.int(0, 5) }, (_, i) => i + 1 + r.int(0, 2 ** 40)),
     // 見た「しくみの せつめい」の印（ミニアップデート②。形式版数13）
     tipsSeen: r.int(0, 63),
+    // 挑戦した特別対戦イベント（ミニアップデート③。形式版数14）
+    eventPlayed: r.next() < 0.5 ? '' : 'mini2026',
     playerName: text(0, 8),
     settings: {
       bgm: r.int(0, 10),

@@ -48,6 +48,8 @@ export type BattleSetup = {
   tutorial?: boolean;
   /** プレイヤー別のルール（ストーリーのボスルール。SPEC §7 S08） */
   rules?: Partial<Record<Side, Partial<RuleSet>>>;
+  /** 特別対戦イベント（ミニアップデート③）：挑戦したパック。勝ったらリザルトでそのパックを引く */
+  event?: { pack: string };
   /** ストーリーの対戦（ステージ番号。報酬はリザルトで） */
   story?: { stage: number };
   /**

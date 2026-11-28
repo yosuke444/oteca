@@ -258,3 +258,44 @@ html[data-reduce-fx] .menu-scene__gacha-invite {
   font-size: 18px;
   pointer-events: none;
 }
+
+/* 特別対戦イベントのポップ（ミニアップデート③）：デッキへんしゅうの下。ゆっくり はねて目立つ */
+.menu-scene__event {
+  position: absolute;
+  left: 76px;
+  top: 548px;
+  width: 460px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  animation: menu-event-bob calc(2.4s / var(--fx-speed)) ease-in-out infinite;
+}
+html[data-reduce-fx] .menu-scene__event {
+  animation: none;
+}
+@keyframes menu-event-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+.menu-scene__event:hover .menu-scene__event-note,
+.menu-scene__event:focus-visible .menu-scene__event-note {
+  outline: 3px solid var(--pen-red);
+}
+.menu-scene__event-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 18px 10px;
+  text-align: left;
+}
+.menu-scene__event-title {
+  font-size: 30px;
+  line-height: 1.1;
+}
+.menu-scene__event-text {
+  font-size: 18px;
+  line-height: 1.35;
+}

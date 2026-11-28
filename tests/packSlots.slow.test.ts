@@ -17,14 +17,15 @@ const N = 100_000;
 
 describe('② 10万袋のスーパーの割合', () => {
   for (const pack of PACK_DATA.packs) {
-    it(`${pack.id}：スーパーは どれも 5% ÷ 種類数、通常は 95% ÷ 種類数`, () => {
+    it(`${pack.id}：スーパーは どれも 5%（特別対戦イベントのパックは そのパックの 12%）÷ 種類数、通常は のこり ÷ 種類数`, () => {
       const r = rand(`pack-rate-${pack.id}`);
       const count: Record<string, number> = {};
       for (let i = 0; i < N; i++) {
         const id = CARD_DB[drawBag(pack, r).card.no].id;
         count[id] = (count[id] ?? 0) + 1;
       }
-      const sr = pack.super.length > 0 ? PACK_DATA.draw.superRate : 0;
+      // パックごとの確率（ミニアップデート③：特別対戦イベントのパックは superRate 0.12）
+      const sr = pack.super.length > 0 ? (pack.superRate ?? PACK_DATA.draw.superRate) : 0;
       // 標準偏差の5倍まで（10万袋なら スーパー1種 1.67% の ±0.2%）
       const near = (id: string, p: number) => {
         const got = (count[id] ?? 0) / N;

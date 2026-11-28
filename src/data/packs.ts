@@ -22,6 +22,13 @@ export type PackDef = {
   contentsOf?: string;
   /** false：パックガチャでは売らない（デイリーパック。ミッションの報酬でだけ手に入る。v2.1-M）。書かなければ売る */
   purchasable?: boolean;
+  /**
+   * 袋を光らせるか（ミニアップデート③）。書かなければ「売るパックだけ光る」（デイリー・大会パックは光らない）。
+   * 特別対戦イベントのパックは売らないが、光り方は売るパックと同じ【仮】
+   */
+  glows?: boolean;
+  /** このパックのスーパーおてあげの確率（ミニアップデート③。特別対戦イベントのパックは 12%）。書かなければ draw.superRate */
+  superRate?: number;
   normal: string[];
   super: string[];
 };
@@ -75,6 +82,8 @@ export function parsePackData(data: unknown): PackData {
     check(['blue', 'red', 'green', 'daily', 'taikai'].includes(p.color), `パック ${p.id}: color が不正です`);
     check(p.nameKanji === undefined || typeof p.nameKanji === 'string', `パック ${p.id}: nameKanji が不正です`);
     check(p.purchasable === undefined || typeof p.purchasable === 'boolean', `パック ${p.id}: purchasable が不正です`);
+    check(p.glows === undefined || typeof p.glows === 'boolean', `パック ${p.id}: glows が不正です`);
+    check(p.superRate === undefined || (typeof p.superRate === 'number' && p.superRate >= 0 && p.superRate < 1 && p.super.length > 0), `パック ${p.id}: superRate が不正です`);
     // 売るパックはノーマルとスーパーレアが1枚以上。売らないパック（デイリー）はスーパーレア無しでもよい
     check(p.normal.length > 0 && (p.super.length > 0 || p.purchasable === false), `パック ${p.id}: ノーマルとスーパーレアが1枚以上必要です`);
   }

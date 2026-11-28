@@ -40,6 +40,9 @@ import { addDailyNotice } from '../../daily/noticeStore';
 import type { SaveData } from '../../save/saveData';
 import type { LobbyPayload } from '../Lobby/LobbyScene';
 import type { RatePayload } from '../Online/RateScene';
+import { applyEventWin, drawEventBags, EVENT } from '../../event/event';
+import { cryptoRand } from '../../gacha/gacha';
+import type { GachaPayload } from '../Gacha/GachaScene';
 
 export type ResultPayload = {
   setup: BattleSetup;
@@ -168,6 +171,7 @@ export function ResultScene() {
       debug: r.setup.debug,
       rated: !!r.setup.rated,
       story: !!r.setup.story,
+      event: !!r.setup.event,
       reason: r.reason,
       agree,
       rateDecided,
@@ -289,6 +293,28 @@ export function ResultScene() {
     setStoryGot(res);
     setReward({ status: 'ok', coins: res.coins, before });
   }, []);
+  // 特別対戦イベント（ミニアップデート③）：勝った時だけ、挑戦したパックを その場で引いてカードを足す（コインは無し・もっている パックには入れない）。
+  // 保存は1回（デイリーミッションも同じ保存で）。袋を開ける演出は、ガチャ画面の開け方で（ボタンを押して）
+  const event = r.setup.event;
+  const [eventRun, setEventRun] = useState<NonNullable<NonNullable<GachaPayload>['event']> | null>(null);
+  useEffect(() => {
+    if (!event || recorded.current) return;
+    recorded.current = true;
+    const daily = dailyFor(dailyKind());
+    if (!win) {
+      if (daily) update((d) => daily(d));
+      return;
+    }
+    const bags = drawEventBags(event.pack, cryptoRand);
+    let results: ReturnType<typeof applyEventWin> = [];
+    update((d) => {
+      results = applyEventWin(d, bags);
+      daily?.(d);
+    });
+    void preloadCards(bags.map((b) => b.card.no), 'high');
+    setEventRun({ packId: event.pack, bags, results });
+  }, []);
+
   // 限定カードは、コインが飛んできたあとに特別演出（コインが上限で0枚の時は少し待ってから）
   useEffect(() => {
     if (!storyGot?.cardNo || showLimited) return;
@@ -429,6 +455,17 @@ export function ResultScene() {
           >
             {tr.rate.next}
           </RoughButton>
+        ) : event ? (
+          <>
+            <p className={`result__event-note ${win ? 'red-pen' : 'pencil'}`} data-testid="event-result-note">
+              {win ? tr.event.winNote : tr.event.loseNote}
+            </p>
+            {eventRun && (
+              <RoughButton seed="result-event-open" className="result__btn" highlight strokeWidth={3} onClick={() => go('gacha', { event: eventRun } satisfies GachaPayload)} data-testid="event-open">
+                {tr.event.winOpen(EVENT.bags)}
+              </RoughButton>
+            )}
+          </>
         ) : story ? (
           <>
             {!win && (
@@ -452,7 +489,7 @@ export function ResultScene() {
             {tr.result.again}
           </RoughButton>
         )}
-        {r.setup.mode === 'cpu' && !r.setup.debug && !story && (
+        {r.setup.mode === 'cpu' && !r.setup.debug && !story && !event && (
           <RoughButton seed="result-level" className="result__btn" onClick={() => go('cpu')}>
             {tr.result.changeLevel}
           </RoughButton>
@@ -462,7 +499,7 @@ export function ResultScene() {
             {tr.result.otherPlayers}
           </RoughButton>
         )}
-        {(r.setup.mode === 'online' || (r.setup.mode === 'cpu' && !story && !r.setup.debug)) && (
+        {(r.setup.mode === 'online' || (r.setup.mode === 'cpu' && !story && !event && !r.setup.debug)) && (
           <RoughButton seed="result-deck" className="result__btn" onClick={() => setPicking(true)} data-testid="result-change-deck">
             {tr.result.changeDeck}
           </RoughButton>

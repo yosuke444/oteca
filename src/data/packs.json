@@ -44,6 +44,39 @@
       "contentsOf": "daily",
       "normal": [],
       "super": []
+    },
+    {
+      "id": "tonchiki",
+      "name": "トンチキフード",
+      "short": "トンチキフード",
+      "color": "green",
+      "purchasable": false,
+      "glows": true,
+      "superRate": 0.12,
+      "normal": ["cheese", "gyuniku", "soup", "shokuken"],
+      "super": ["hotdog"]
+    },
+    {
+      "id": "ounabara",
+      "name": "大海原",
+      "short": "大海原",
+      "color": "blue",
+      "purchasable": false,
+      "glows": true,
+      "superRate": 0.12,
+      "normal": ["shinju", "sounan", "kurage", "recycle"],
+      "super": ["shark"]
+    },
+    {
+      "id": "japanese",
+      "name": "ザ・ジャパニーズ",
+      "short": "ザ・ジャパニーズ",
+      "color": "red",
+      "purchasable": false,
+      "glows": true,
+      "superRate": 0.12,
+      "normal": ["soba", "tanuki", "samurai", "shinobi"],
+      "super": ["hanabi"]
     }
   ],
   "limited": ["oteage_ningen", "oteage_zamurai", "oteage_dragon", "oteage_usagi"],

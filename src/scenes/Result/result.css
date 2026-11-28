@@ -260,3 +260,11 @@ html[data-reduce-fx] .result__story-first {
 html[data-reduce-fx] .result__rate-diff {
   animation: none;
 }
+
+/* 特別対戦イベント（ミニアップデート③）の一言 */
+.result__event-note {
+  align-self: center;
+  margin: 0;
+  font-size: 24px;
+  white-space: nowrap;
+}

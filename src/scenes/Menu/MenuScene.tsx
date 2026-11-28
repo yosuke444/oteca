@@ -1,3 +1,4 @@
+import { eventOpen } from '../../event/event';
 import { useEffect, useRef, useState } from 'react';
 import { UpdateNote, useOnlineGate } from '../../ui/common/UpdateNotice';
 import { checkForUpdate } from '../../update/update';
@@ -246,6 +247,16 @@ export function MenuScene() {
             {tr.menu.gachaInvite}
           </Sticky>
         </div>
+      )}
+
+      {/* 特別対戦イベントのポップ（ミニアップデート③。挑戦したら消える。event.json の enabled で出す・出さない） */}
+      {eventOpen(save) && (
+        <button type="button" className="menu-scene__event" onClick={() => go('event')} data-testid="menu-event">
+          <Sticky seed="menu-event" color="red" angle={-2} className="menu-scene__event-note">
+            <span className="menu-scene__event-title red-pen">{tr.event.popTitle}</span>
+            <span className="menu-scene__event-text">{tr.event.popText}</span>
+          </Sticky>
+        </button>
       )}
 
       {/* 右：デッキ・ルール（・デバッグ） */}

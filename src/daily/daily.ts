@@ -207,6 +207,8 @@ export type DailyMatchInput = {
   rated?: boolean;
   /** ストーリーの対戦 */
   story?: boolean;
+  /** 特別対戦イベントの対戦（ミニアップデート③） */
+  event?: boolean;
   /** 終わり方（disconnect＝相手が切れた） */
   reason: string;
   /** フレンド対戦：2人の結果がそろったか（null＝まだ・分からない） */
@@ -230,6 +232,8 @@ export function dailyMatchKind(x: DailyMatchInput): DailyMatchKind | null {
   if (x.reason === 'disconnect') return null;
   const enough = x.turnCounts.p1 >= x.minTurns && x.turnCounts.p2 >= x.minTurns;
   if (x.story) return x.win || enough ? 'story' : null;
+  // 特別対戦イベント（ミニアップデート③）：CPU対戦と同じに数える（アイテム・たおす・ひく）。CPU対戦の成績とコインには数えない【仮】
+  if (x.event) return 'cpu';
   if (!x.record || x.debug) return null;
   if (x.mode === 'cpu') return 'cpu';
   if (x.mode !== 'online') return null;
@@ -242,9 +246,9 @@ export function dailyMatchKind(x: DailyMatchInput): DailyMatchKind | null {
  * チュートリアル・デバッグ・カードを ためす・ひとりで両方・観戦は数えない。
  * ドローは試合の終わりを待たずに、引いたその時に足す（途中でやめた試合の分も残る。1日の中で何試合でも足し算）
  */
-export function countsDraws(s: { mode: 'online' | 'cpu' | 'local' | 'spectate'; record: boolean; debug?: boolean; tutorial?: boolean; sandbox?: unknown; story?: unknown }): boolean {
+export function countsDraws(s: { mode: 'online' | 'cpu' | 'local' | 'spectate'; record: boolean; debug?: boolean; tutorial?: boolean; sandbox?: unknown; story?: unknown; event?: unknown }): boolean {
   if (s.tutorial || s.debug || s.sandbox) return false;
-  if (s.story) return true;
+  if (s.story || s.event) return true;
   if (s.mode === 'cpu') return s.record;
   return s.mode === 'online';
 }

@@ -26,6 +26,7 @@ export const ROUTE_BGM: Record<RouteId, BgmKey | null | undefined> = {
   rules: 'bgm_deck',
   lobby: 'bgm_lobby',
   cpu: 'bgm_lobby',
+  event: 'bgm_lobby', // 特別対戦イベント（ミニアップデート③）は CPU対戦と同じ曲
   battle: 'battle',
   fxtest: undefined,
   result: null,

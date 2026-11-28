@@ -790,3 +790,13 @@
 - [x] 対戦画面の解説の窓（「あたらしい しくみ」・きっかけのカード名・「わかった！」）。演出の途中・ほかの窓の間は待つ
 - [x] セーブ形式版数13（tipsSeen。migrate.ts・テスト V05）
 - [x] 確かめ：tests/tips.mini2.test.ts（T01・T02）・tests/save.migrate.test.ts（V05）・scripts/shots-mini2.mjs（1280×720・844×390・漢字。順に1つずつ・読み込み直しても出ない）
+
+## ミニアップデート③（特別対戦イベント・仕上げ。企画者の指示）
+
+- [x] src/data/event.json・src/event/event.ts（出す・出さない・敵のデッキ・挑戦の印・勝った時の袋）
+- [x] packs.json に3つのパック（tonchiki・ounabara・japanese。purchasable false・glows true・superRate 0.12）。gacha.ts はパックごとのスーパーの確率と光り方
+- [x] メニューのポップ・イベントの画面（S21。パック → デッキ → 確かめ）・リザルト（勝ち：3袋を引いてカードを足す → 「パックを 3ふくろ あける！」でガチャの開け方）・ガチャの画面の event の開封
+- [x] セーブ形式版数14（eventPlayed。migrate.ts・テスト V05）
+- [x] 確かめ：tests/event.mini3.test.ts（E01〜E04）・scripts/event-e2e.mjs（Playwright：ポップ → パック → 対戦 → 勝って3袋 → ポップが消える。1280×720・844×390・漢字・演出をへらす）
+- [ ] パックの絵（仮の絵。assets-original/packs/<パックの名前>.png に置いて prepare-art）
+- [ ] カードの絵（No 49〜63。仮の絵）

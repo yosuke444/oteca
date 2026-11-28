@@ -348,6 +348,27 @@ export const hira = {
     drawLaterNote: 'あとから ひく カードは、きぜつしても こうたいしても きえないよ（やまふだの うえに でる）。',
   },
 
+  /** 特別対戦イベント（ミニアップデート③） */
+  event: {
+    popTitle: 'とくべつ たいせん イベント！',
+    popText: 'アップデートで じっそう よていの、しんキャラたちと たたかっちゃおう！',
+    title: 'とくべつ たいせん イベント',
+    steps: { pack: 'パック', mine: 'じぶんの デッキ' },
+    askPack: 'たたかう パックを 1つ えらんでね（ちょうせんは 1かいだけ）',
+    style: { tank: 'タンクがた おおめ', attack: 'こうげきがた おおめ', special: 'とくしゅがた おおめ' },
+    note: 'あいては つよい CPU。かったら その パックを 3ふくろ ひけるよ！',
+    askMine: 'あなたが つかう デッキを えらんでね',
+    summaryPack: (name: string) => `パック：${name}`,
+    confirmTitle: 'ちょうせん する？',
+    confirmText: 'ちょうせんは 1かいだけ。たいせんが はじまったら、まけても とちゅうで やめても、もう ちょうせん できないよ。',
+    confirmYes: 'ちょうせん！',
+    cpuName: (pack: string) => `${pack} チーム`,
+    closed: 'イベントには もう ちょうせん したよ',
+    winNote: 'かった ごほうび！',
+    winOpen: (n: number) => `パックを ${n}ふくろ あける！`,
+    loseNote: 'ちょうせんは おしまい。また つぎの イベントで あおうね！',
+  },
+
   cpu: {
     title: 'CPUたいせん',
     level: { weak: 'よわい', normal: 'ふつう', strong: 'つよい', strongest: 'さいきょう' },

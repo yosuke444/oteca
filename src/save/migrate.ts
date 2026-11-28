@@ -20,6 +20,8 @@ import {
   readSaveV11,
   readSaveV12,
   readSaveV13,
+  readSaveV14,
+  type SaveDataV13,
   type SaveDataV12,
   type SaveDataV11,
   type SaveDataV10,
@@ -56,6 +58,7 @@ const READERS: Record<number, (r: ByteReader) => unknown> = {
   11: readSaveV11,
   12: readSaveV12,
   13: readSaveV13,
+  14: readSaveV14,
 };
 
 /** 版 n の形 → 版 n+1 の形 への変換 */
@@ -92,7 +95,9 @@ const UPGRADES: Record<number, (old: unknown) => unknown> = {
   /** 11 → 12（v2.7）：もっている パック（なし）と、受け取った贈り物の番号（なし）を足す */
   11: (old) => ({ ...(old as SaveDataV11), ownedPacks: {}, giftIds: [] }) satisfies SaveDataV12,
   /** 12 → 13（ミニアップデート②）：見た「しくみの せつめい」の印を足す（まだ何も見ていない） */
-  12: (old) => ({ ...(old as SaveDataV12), tipsSeen: 0 }) satisfies SaveData,
+  12: (old) => ({ ...(old as SaveDataV12), tipsSeen: 0 }) satisfies SaveDataV13,
+  /** 13 → 14（ミニアップデート③）：挑戦した特別対戦イベント（まだ） */
+  13: (old) => ({ ...(old as SaveDataV13), eventPlayed: '' }) satisfies SaveData,
 };
 
 /**

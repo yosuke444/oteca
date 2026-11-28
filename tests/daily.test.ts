@@ -207,7 +207,8 @@ describe('M03 確定のミッション（ほかを ぜんぶ クリア）', () =
     expect(p.super).toEqual([]);
     expect(new Set(p.normal).size).toBe(35);
     expect(p.normal).not.toContain('surimu');
-    const union = new Set(PACK_DATA.packs.filter((x) => x.id !== 'daily').flatMap((x) => x.normal));
+    // 売るパック（元祖・真・よせあつめ）のノーマル。特別対戦イベントのパック（ミニアップデート③）は入れない
+    const union = new Set(PACK_DATA.packs.filter((x) => x.purchasable !== false).flatMap((x) => x.normal));
     expect(new Set(p.normal)).toEqual(union);
     for (const id of p.normal) {
       const def = Object.values(CARD_DB).find((c) => c.id === id)!;

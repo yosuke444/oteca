@@ -323,6 +323,26 @@ export const kanji: Dict = {
     drawLaterNote: 'あとから引くカードは、気絶しても交代しても消えません（山札の上に出ます）。',
   },
 
+  event: {
+    popTitle: '特別対戦イベント！',
+    popText: 'アップデートで実装予定の、新キャラ達と戦っちゃおう！',
+    title: '特別対戦イベント',
+    steps: { pack: 'パック', mine: '自分のデッキ' },
+    askPack: '戦うパックを1つ選んでね（挑戦は1回だけ）',
+    style: { tank: 'タンク型多め', attack: '攻撃型多め', special: '特殊型多め' },
+    note: '相手は強いCPU。勝ったらそのパックを3袋引けるよ！',
+    askMine: 'あなたが使うデッキを選んでね',
+    summaryPack: (name) => `パック：${name}`,
+    confirmTitle: '挑戦する？',
+    confirmText: '挑戦は1回だけ。対戦が始まったら、負けても途中でやめても、もう挑戦できないよ。',
+    confirmYes: '挑戦！',
+    cpuName: (pack) => `${pack}チーム`,
+    closed: 'イベントにはもう挑戦したよ',
+    winNote: '勝ったごほうび！',
+    winOpen: (n) => `パックを${n}袋開ける！`,
+    loseNote: '挑戦はおしまい。また次のイベントで会おうね！',
+  },
+
   cpu: {
     title: 'CPU対戦',
     level: { weak: '弱い', normal: '普通', strong: '強い', strongest: '最強' },

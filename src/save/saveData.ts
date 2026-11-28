@@ -125,6 +125,11 @@ export type SaveData = {
    * 1回見たらもう出さない。ビットの並びは src/battle/tips.ts の TIP_IDS
    */
   tipsSeen: number;
+  /**
+   * 挑戦した特別対戦イベントの id（ミニアップデート③。形式版数14。'' はまだ）。対戦が始まった時に書く（負け・降参・途中で閉じても、もう挑めない）。
+   * src/data/event.json の id と同じなら、そのイベントにはもう挑めない
+   */
+  eventPlayed: string;
 };
 
 /**
@@ -247,6 +252,7 @@ export function normalizeSave(data: SaveData): SaveData {
     ownedPacks: normalizeOwnedPacks(data.ownedPacks),
     giftIds: normalizeGiftIds(data.giftIds),
     tipsSeen: Number.isInteger(data.tipsSeen) && data.tipsSeen >= 0 && data.tipsSeen <= 0x7fffffff ? data.tipsSeen : 0,
+    eventPlayed: typeof data.eventPlayed === 'string' && /^[a-z0-9_]{0,24}$/.test(data.eventPlayed) ? data.eventPlayed : '',
     decks: Array.from({ length: DECK_SLOTS }, (_, i) => {
       const deck = data.decks[i] ?? { name: '', cards: [] };
       const deckName = clampText(deck.name.trim(), DECK_NAME_MAX);
@@ -333,7 +339,7 @@ export function emptyDaily(): DailyState {
 /** 後の項目（D〜I）の枠の初期値。新しいセーブと、古いセーブからの移行で共通 */
 export function laterFieldsDefault(): Pick<
   SaveData,
-  'playerId' | 'userId' | 'userIdRegistered' | 'trophies' | 'ownedPacks' | 'giftIds' | 'tipsSeen' | 'loginBonus' | 'dailyReward' | 'cpuReward' | 'rate' | 'rateStats' | 'lastRateOpponentId' | 'pendingRateMatch' | 'pendingFriendMatch' | 'trade' | 'ranking' | 'tutorial' | 'daily'
+  'playerId' | 'userId' | 'userIdRegistered' | 'trophies' | 'ownedPacks' | 'giftIds' | 'tipsSeen' | 'eventPlayed' | 'loginBonus' | 'dailyReward' | 'cpuReward' | 'rate' | 'rateStats' | 'lastRateOpponentId' | 'pendingRateMatch' | 'pendingFriendMatch' | 'trade' | 'ranking' | 'tutorial' | 'daily'
 > {
   return {
     playerId: '',
@@ -343,6 +349,7 @@ export function laterFieldsDefault(): Pick<
     ownedPacks: {},
     giftIds: [],
     tipsSeen: 0,
+    eventPlayed: '',
     loginBonus: { claimedAt: 0 },
     dailyReward: { date: 0, count: 0 },
     cpuReward: { cycleKey: 0, count: 0 },
