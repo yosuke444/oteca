@@ -783,3 +783,10 @@
 - [x] 確かめ：tests/mini1.test.ts（M00〜M63b）・tests/mini1.slow.test.ts（M99：4つの強さで新カードのデッキが決着まで）・C05 を63種に・scripts/shots-mini1.mjs（1280×720・844×390・演出をへらす・漢字）
 - [ ] 3つの新しいパック（トンチキフード・大海原・ザ・ジャパニーズ）は③で作る（①ではまだ手に入らない）
 - [ ] カードの絵（仮の絵で表示中。assets-original/cards/<カードの名前>.png に置いて prepare-art）
+
+## ミニアップデート②（新しい仕組みの解説。企画者の指示）
+
+- [x] src/battle/tips.ts（どのカードがどの解説のきっかけか＝効果のデータから。まだ見ていない解説を場から探す）
+- [x] 対戦画面の解説の窓（「あたらしい しくみ」・きっかけのカード名・「わかった！」）。演出の途中・ほかの窓の間は待つ
+- [x] セーブ形式版数13（tipsSeen。migrate.ts・テスト V05）
+- [x] 確かめ：tests/tips.mini2.test.ts（T01・T02）・tests/save.migrate.test.ts（V05）・scripts/shots-mini2.mjs（1280×720・844×390・漢字。順に1つずつ・読み込み直しても出ない）

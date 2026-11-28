@@ -45,12 +45,16 @@ import {
  * 9＝v2.0-J（末尾にトロフィーの一覧）／
  * 10＝v2.4（末尾に レート対戦中の印の試合ID と「始まったか」、フレンド対戦中の印）／
  * 11＝v2.7（末尾に CPU対戦のコインの区切りと回数）／
- * 12＝v2.7（末尾に もっている パックと、受け取った贈り物の番号）
+ * 12＝v2.7（末尾に もっている パックと、受け取った贈り物の番号）／
+ * 13＝ミニアップデート②（末尾に、見た「しくみの せつめい」の印 tipsSeen）
  */
-export const FORMAT_VERSION = 12;
+export const FORMAT_VERSION = 13;
+
+/** 形式版数12の形（見た「しくみの せつめい」の印が無い） */
+export type SaveDataV12 = Omit<SaveData, 'tipsSeen'>;
 
 /** 形式版数11の形（もっている パック・受け取った贈り物の番号が無い） */
-export type SaveDataV11 = Omit<SaveData, 'ownedPacks' | 'giftIds'>;
+export type SaveDataV11 = Omit<SaveDataV12, 'ownedPacks' | 'giftIds'>;
 
 /** 形式版数10の形（CPU対戦のコインの回数が無い） */
 export type SaveDataV10 = Omit<SaveDataV11, 'cpuReward'>;
@@ -206,9 +210,9 @@ export class ByteReader {
 /** 印のビット（形式版数4） */
 const FLAG = { unlockAll: 1, updateNoticeSeen: 2, tutorialDone: 4, gachaInviteShown: 8, rankingOptIn: 16, rankingProvisional: 32, userIdRegistered: 64 } as const;
 
-/** 最新の形式（形式版数12）でバイト列にする */
+/** 最新の形式（形式版数13）でバイト列にする */
 export function encodeSave(data: SaveData): Uint8Array {
-  return encodeBody(data, FORMAT_VERSION as 12);
+  return encodeBody(data, FORMAT_VERSION as 13);
 }
 
 /**
@@ -216,7 +220,7 @@ export function encodeSave(data: SaveData): Uint8Array {
  * 5 は 4 と同じ並びで、ログボが時刻になり、末尾に tutorial.step と daily が付く。6 は 5 と同じ並び（ステージ番号の付け替えの印）。
  * 7 は 6 と同じ並びで、印に ranking.provisional、末尾に ranking.syncedAt と ranking.playedAt が付く
  */
-export function encodeBody(data: SaveData | SaveDataV11 | SaveDataV10 | SaveDataV9 | SaveDataV8 | SaveDataV7 | SaveDataV6 | SaveDataV4, version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12): Uint8Array {
+export function encodeBody(data: SaveData | SaveDataV12 | SaveDataV11 | SaveDataV10 | SaveDataV9 | SaveDataV8 | SaveDataV7 | SaveDataV6 | SaveDataV4, version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13): Uint8Array {
   /** 形式版数8から、相手の ID はユーザーID（数を16進数にして8バイトの場所に入れる） */
   const oppId = (id: string) => (version >= 8 ? userIdToHex(id) : id);
   const w = new ByteWriter();
@@ -340,7 +344,7 @@ export function encodeBody(data: SaveData | SaveDataV11 | SaveDataV10 | SaveData
     w.uint(d.cpuReward.count);
   }
   if (version >= 12) {
-    const d = data as SaveData;
+    const d = data as SaveDataV12;
     // もっている パック（id と数）・受け取った贈り物の番号（v2.7）
     const packs = Object.entries(d.ownedPacks);
     if (packs.length > OWNED_PACK_KINDS_MAX) throw new Error('もっている パックの種類が多すぎます');
@@ -354,11 +358,26 @@ export function encodeBody(data: SaveData | SaveDataV11 | SaveDataV10 | SaveData
     w.uint(d.giftIds.length);
     for (const id of d.giftIds) w.uint(id);
   }
+  if (version >= 13) {
+    // 見た「しくみの せつめい」の印（ミニアップデート②。ビットの並びは src/battle/tips.ts の TIP_IDS）
+    const d = data as SaveData;
+    if (!Number.isInteger(d.tipsSeen) || d.tipsSeen < 0 || d.tipsSeen > TIPS_SEEN_MAX) throw new Error('しくみの せつめいの印が不正です');
+    w.uint(d.tipsSeen);
+  }
   return w.toBytes();
 }
 
+/** 見た「しくみの せつめい」の印の上限（31種類ぶんのビット） */
+export const TIPS_SEEN_MAX = 0x7fffffff;
+
+/** 形式版数13の本体を読む（形式版数12 の並び ＋ 末尾の 見た「しくみの せつめい」の印。ミニアップデート②） */
+export function readSaveV13(r: ByteReader): SaveData {
+  const v12 = readSaveV12(r);
+  return { ...v12, tipsSeen: r.uintMax(TIPS_SEEN_MAX) };
+}
+
 /** 形式版数12の本体を読む（形式版数11 の並び ＋ 末尾の もっている パック・受け取った贈り物の番号。v2.7） */
-export function readSaveV12(r: ByteReader): SaveData {
+export function readSaveV12(r: ByteReader): SaveDataV12 {
   const v11 = readSaveV11(r);
   const ownedPacks: Record<string, number> = {};
   const kinds = r.uintMax(OWNED_PACK_KINDS_MAX);

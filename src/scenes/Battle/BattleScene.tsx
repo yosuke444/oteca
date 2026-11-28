@@ -25,6 +25,7 @@ import { logLine, rejectText, useItemReason } from './battleText';
 import { createControllers } from './controllersFor';
 import { useSpectateBattle } from './useSpectateBattle';
 import { isCardHidden } from '../../battle/spectate';
+import { type TipId, pendingTips, tipBit, tipsEnabled } from '../../battle/tips';
 import { endSpectator } from '../../net/online';
 import type { AdminPayload } from '../Admin/AdminScene';
 import { type SpectatePayload, finishedGames } from '../Admin/SpectateScene';
@@ -608,6 +609,21 @@ export function BattleScene({ setup: setupProp, guide }: { setup?: BattleSetup; 
     [submit],
   );
 
+  // ---------------------------------------------------------------- 新しい仕組みの解説（ミニアップデート②）
+  /** 出している解説（自分の画面だけ。対戦の状態・通信には関係しない） */
+  const [tip, setTip] = useState<{ id: TipId; uid: string } | null>(null);
+  const showTips = tipsEnabled(setup.mode, !!guide);
+  const choosing = !!view && view.phase === 'choose' && view.pendingChoice?.player === me && canAct;
+  useEffect(() => {
+    // 演出の途中・ほかの窓を出している間は待つ。決着したら出さない
+    if (!showTips || !view || busy || tip || confirm || menuOpen || detailUid || choosing || view.phase === 'over') return;
+    const next = pendingTips(view, saveRef.current.tipsSeen)[0];
+    if (!next) return;
+    setTip(next);
+    // 出した時に「見た」にする（1回見たら もう出さない）
+    updateSave((d) => void (d.tipsSeen |= tipBit(next.id)));
+  }, [showTips, view, busy, tip, confirm, menuOpen, detailUid, choosing, updateSave]);
+
   const surrender = useCallback(() => {
     const match = matchRef.current;
     if (!match || match.state.phase === 'over' || online.problem) {
@@ -988,6 +1004,28 @@ export function BattleScene({ setup: setupProp, guide }: { setup?: BattleSetup; 
                 {tr.battle.saveLogJson}
               </RoughButton>
             )}
+          </div>
+        </Dialog>
+      )}
+
+      {/* 新しい仕組みの解説（ミニアップデート②） */}
+      {tip && view.cards[tip.uid] && (
+        <Dialog
+          seed={`tip-${tip.id}`}
+          title={tr.battle.tips.title[tip.id]}
+          onClose={() => setTip(null)}
+          actions={
+            <RoughButton seed="tip-ok" highlight onClick={() => setTip(null)} data-testid="tip-ok">
+              {tr.battle.tips.ok}
+            </RoughButton>
+          }
+        >
+          <div className="battle-tip" data-testid={`tip-${tip.id}`}>
+            <p className="battle-tip__head red-pen">
+              {tr.battle.tips.head}
+              {tip.id !== 'hidden' && <span className="battle-tip__card">{tr.battle.tips.from(view.cardDefs[view.cards[tip.uid].no].name)}</span>}
+            </p>
+            <p className="battle-tip__text">{tr.battle.tips.text[tip.id]}</p>
           </div>
         </Dialog>
       )}

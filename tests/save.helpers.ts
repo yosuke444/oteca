@@ -36,6 +36,8 @@ export function randomSave(seed: number): SaveData {
     // もっている パック・受け取った贈り物の番号（v2.7。形式版数12）
     ownedPacks: r.next() < 0.5 ? {} : { taikai: r.int(1, 999), ...(r.next() < 0.3 ? { daily: r.int(1, 5) } : {}) },
     giftIds: Array.from({ length: r.int(0, 5) }, (_, i) => i + 1 + r.int(0, 2 ** 40)),
+    // 見た「しくみの せつめい」の印（ミニアップデート②。形式版数13）
+    tipsSeen: r.int(0, 63),
     playerName: text(0, 8),
     settings: {
       bgm: r.int(0, 10),

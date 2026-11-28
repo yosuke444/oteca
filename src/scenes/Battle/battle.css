@@ -870,3 +870,22 @@ html[data-reduce-fx] .choose-panel__warn.is-shake {
   outline: 4px solid var(--pen-blue);
   outline-offset: 2px;
 }
+
+/* ---------- ミニアップデート②：新しい仕組みの解説 ---------- */
+.battle-tip {
+  max-width: 560px;
+  text-align: left;
+}
+.battle-tip__head {
+  font-size: 18px;
+  margin: 0 0 6px;
+}
+.battle-tip__card {
+  margin-left: 8px;
+  color: var(--ink);
+}
+.battle-tip__text {
+  font-size: 22px;
+  line-height: 1.5;
+  margin: 0;
+}

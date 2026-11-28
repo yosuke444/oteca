@@ -25,6 +25,8 @@ async function start(size) {
     d.tutorial = { done: true, gachaInviteShown: true, step: 0 };
     d.loginBonus.claimedAt = Date.now();
     d.settings.reduceFx = reduce;
+    // しくみの せつめい（ミニアップデート②）は見たことにする（この台本は演出を見るため）
+    d.tipsSeen = 63;
     d.settings.lang = kanji ? 'kanji' : 'hira';
     cs.persist({ jar: cs.browserCookieJar(), local: window.localStorage, secure: false }, d);
     return Object.fromEntries(cards.CARD_LIST.map((c) => [c.id, c.no]));
