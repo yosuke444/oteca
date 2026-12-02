@@ -91,16 +91,9 @@ describe('画像（v2.3）', () => {
   });
 
   it('アイテムのふせんに絵（v2.3）：絵が置いてあるアイテムは ふせんの中に絵。絵が無いアイテムは今までの ふせん のまま', () => {
-    // ミニアップデート①のアイテム（しょくけん・リサイクル・シノビ）は、絵がまだ届いていない（仮の ふせん。下の「絵の無いアイテム」と同じ）
-    const pending = ['recycle', 'shinobi', 'shokuken'];
-    const all = CARDS.filter((c) => c.kind === 'item');
-    expect(all.map((c) => c.id).filter((id) => pending.includes(id)).sort()).toEqual(pending);
-    for (const c of all.filter((x) => pending.includes(x.id))) {
-      expect(existsSync(join('public', c.image))).toBe(false);
-      expect(itemArtUrl(c)).toBeNull();
-    }
-    const items = all.filter((c) => !pending.includes(c.id));
-    expect(items.map((c) => c.id).sort()).toEqual(['hikikae', 'himitsu_yaiba', 'kimyou_drink', 'kusuri', 'supodori', 'yabaitsubo']);
+    // ミニアップデート④で、ミニアップデート①のアイテム（しょくけん・リサイクル・シノビ）の絵も届いた（全部のアイテムに絵）
+    const items = CARDS.filter((c) => c.kind === 'item');
+    expect(items.map((c) => c.id).sort()).toEqual(['hikikae', 'himitsu_yaiba', 'kimyou_drink', 'kusuri', 'recycle', 'shinobi', 'shokuken', 'supodori', 'yabaitsubo']);
     for (const c of items) {
       expect(existsSync(join('public', c.image))).toBe(true);
       expect(itemArtUrl(c)).toContain(c.image);

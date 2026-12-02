@@ -798,5 +798,5 @@
 - [x] メニューのポップ・イベントの画面（S21。パック → デッキ → 確かめ）・リザルト（勝ち：3袋を引いてカードを足す → 「パックを 3ふくろ あける！」でガチャの開け方）・ガチャの画面の event の開封
 - [x] セーブ形式版数14（eventPlayed。migrate.ts・テスト V05）
 - [x] 確かめ：tests/event.mini3.test.ts（E01〜E04）・scripts/event-e2e.mjs（Playwright：ポップ → パック → 対戦 → 勝って3袋 → ポップが消える。1280×720・844×390・漢字・演出をへらす）
-- [ ] パックの絵（仮の絵。assets-original/packs/<パックの名前>.png に置いて prepare-art）
-- [ ] カードの絵（No 49〜63。仮の絵）
+- [x] パックの絵（ミニアップデート④で企画者の絵に差し替え。public/packs/pack_tonchiki・pack_ounabara・pack_japanese.webp）
+- [x] カードの絵（No 49〜63。ミニアップデート④で企画者の絵に差し替え）。public/ASSETS.md を今のコードに合わせて書き直した
