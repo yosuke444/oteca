@@ -13,6 +13,8 @@ import { useT } from '../../i18n/useT';
 import { ECONOMY, addCoins, debugNextDay } from '../../economy/rewards';
 import { debugNextDaily } from '../../daily/daily';
 import { Dialog } from '../../ui/common/Dialog';
+import { EVENT } from '../../event/event';
+import { debugClockAllowed, setDebugNow } from '../../online/serverClock';
 
 /** 山札の上に積めるのは何枚まで（画面に並べる都合） */
 const STACK_MAX = 6;
@@ -168,6 +170,27 @@ export function DebugScene() {
           </div>
           {toolMsg > 0 && <span key={toolMsg} className="debug-row__note blue-pen debug-tool-done">{D.done}</span>}
         </div>
+
+        {/* 特別対戦イベントの時刻を ずらす（開発サーバー ＋ ?debug=1 の時だけ。公開用ビルドでは出さない） */}
+        {debugClockAllowed() && (
+          <div className="debug-row">
+            <span className="debug-row__label">{D.eventClock}</span>
+            <div className="debug-row__choices debug-tools">
+              {(
+                [
+                  ['before', EVENT.startMs - 10_000],
+                  ['ending', EVENT.endMs - 10_000],
+                  ['after', EVENT.endMs + 60_000],
+                  ['real', null],
+                ] as const
+              ).map(([k, at]) => (
+                <RoughButton key={k} seed={`event-clock-${k}`} className="debug-row__choice debug-tool" onClick={() => tool(() => setDebugNow(at))} data-testid={`debug-event-${k}`}>
+                  {D.eventClockSet[k]}
+                </RoughButton>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="debug-starts">
           <RoughButton seed="debug-local" className="debug-scene__start" highlight disabled={usable.length === 0} onClick={() => start('local')}>

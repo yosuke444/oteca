@@ -38,6 +38,12 @@ async function start(size) {
   await p.page.waitForTimeout(2000);
   await p.page.mouse.click(size.width / 2, size.height / 2);
   await p.page.locator('.stage .menu-scene').first().waitFor();
+  // 開始・終了の日時ができたので、開催中の時刻にずらしてから試す（?debug=1 の時刻の道具。scripts/event-time-e2e.mjs）
+  await p.page.evaluate(async () => {
+    const ev = await import('/src/event/event.ts');
+    (await import('/src/online/serverClock.ts')).setDebugNow(ev.EVENT.startMs + 60_000);
+  });
+  await p.page.getByTestId('menu-event').and(p.page.locator('[data-phase="open"]')).waitFor({ timeout: 5000 });
   return p;
 }
 

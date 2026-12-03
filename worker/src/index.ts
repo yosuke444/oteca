@@ -278,6 +278,8 @@ async function route(req: Request, c: Ctx): Promise<Response> {
     if (!(await authed(c, b.userId, b.token))) return json({ error: 'auth' }, 401);
     return json({ ok: true, changed: await ackMailbox(c, b.userId as string, b.numbers, b.giftIds, now) });
   }
+  // サーバーの時刻（イベントの開始・終了を、端末の時計ではなくサーバーの時刻で決める。保存させない）
+  if (p === '/time' && req.method === 'GET') return json({ serverNow: now }, 200, { 'cache-control': 'no-store' });
   // 停止中か（v2.0-J。自分・対戦相手・トレード相手。ユーザーID をカンマ区切りで10件まで）
   if (p === '/status' && req.method === 'GET') {
     const ids = (url.searchParams.get('ids') ?? '').split(',').filter(Boolean);

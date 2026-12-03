@@ -299,3 +299,16 @@ html[data-reduce-fx] .menu-scene__event {
   font-size: 18px;
   line-height: 1.35;
 }
+/* 開始前：開始の日時だけ出す（押しても開かない。はねない） */
+.menu-scene__event.is-before {
+  cursor: default;
+  animation: none;
+}
+.menu-scene__event.is-before:hover .menu-scene__event-note {
+  outline: none;
+}
+.menu-scene__event-when {
+  font-size: 24px;
+  line-height: 1.3;
+  white-space: nowrap;
+}

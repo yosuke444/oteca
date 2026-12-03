@@ -352,6 +352,8 @@ export const hira = {
   event: {
     popTitle: 'とくべつ たいせん イベント！',
     popText: 'アップデートで じっそう よていの、しんキャラたちと たたかっちゃおう！',
+    /** 開始前のポップ（押しても開かない）。日時は event.json の startAt（日本時間） */
+    startsAt: (t: { y: number; m: number; d: number; hm: string }) => `${t.m}がつ ${t.d}にち ${t.hm}から！`,
     title: 'とくべつ たいせん イベント',
     steps: { pack: 'パック', mine: 'じぶんの デッキ' },
     askPack: 'たたかう パックを 1つ えらんでね（ちょうせんは 1かいだけ）',
@@ -1375,6 +1377,8 @@ export const hira = {
     wipeText: 'カード・コイン・デッキ・せいせきが ぜんぶ きえて、はじめて あそぶ ときと おなじに なるよ。',
     wipeYes: 'まっさらにする',
     done: 'できたよ',
+    eventClock: 'イベントの じこく',
+    eventClockSet: { before: 'はじまる 10びょう まえ', ending: 'おわる 10びょう まえ', after: 'おわった あと', real: 'もどす' },
     lab: {
       title: 'カードを ためす',
       note: 'わくを えらんでから、したの カードを おしてね（ながおしで くわしく みる）',

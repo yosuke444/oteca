@@ -23,6 +23,8 @@ const w = await startWorker(8788);
 const B = w.base;
 try {
   console.log('CORS・管理キー');
+  const tm = await api(B, '/time');
+  check('/time はサーバーの時刻を返す（イベントの開始・終了）。保存させない', tm.status === 200 && Math.abs(tm.json?.serverNow - Date.now()) < 60e3 && tm.headers.get('cache-control') === 'no-store', JSON.stringify(tm.json));
   check('ほかのサイトからは 403', (await api(B, '/ranking', { origin: 'https://evil.example' })).status === 403);
   check('Origin の無い呼び出しも 403（管理用の道を除く）', (await api(B, '/ranking', { origin: null })).status === 403);
   const pre = await fetch(`${B}/ranking`, { method: 'OPTIONS', headers: { Origin: 'http://127.0.0.1:4173', 'Access-Control-Request-Method': 'POST' } });

@@ -1,4 +1,5 @@
-import { eventOpen } from '../../event/event';
+import { EVENT, eventOpen, eventPhase, jstParts } from '../../event/event';
+import { useServerTime } from '../../online/serverClock';
 import { useEffect, useRef, useState } from 'react';
 import { UpdateNote, useOnlineGate } from '../../ui/common/UpdateNotice';
 import { checkForUpdate } from '../../update/update';
@@ -54,6 +55,8 @@ export function MenuScene() {
   // トロフィーの郵便受け（v2.7）：届け係につながっていない時は、メニューに来た時にも確かめる（つながっていれば知らせで すぐ届く）
   useEffect(() => giftMenuCheck(), []);
   const tr = useT();
+  // 特別対戦イベントの 開始前・開催中・終了後（サーバーの時刻。開いたままでも時刻が来たら切りかわる）
+  const evPhase = useServerTime((now) => eventPhase(now));
   // 🔒 じゅんびちゅう のふせんを揺らす合図（押した回数）
   const [shake, setShake] = useState<Record<LockedId, number>>({ story: 0, gacha: 0, trade: 0, ranking: 0 });
 
@@ -249,12 +252,26 @@ export function MenuScene() {
         </div>
       )}
 
-      {/* 特別対戦イベントのポップ（ミニアップデート③。挑戦したら消える。event.json の enabled で出す・出さない） */}
-      {eventOpen(save) && (
-        <button type="button" className="menu-scene__event" onClick={() => go('event')} data-testid="menu-event">
+      {/* 特別対戦イベントのポップ（ミニアップデート③。挑戦したら消える。event.json の enabled で出す・出さない）。
+          開始前は開始の日時を出して開けない。終了後は出さない（event.json の startAt・endAt。サーバーの時刻で） */}
+      {eventOpen(save) && evPhase !== 'after' && (
+        <button
+          type="button"
+          className={evPhase === 'before' ? 'menu-scene__event is-before' : 'menu-scene__event'}
+          onClick={() => evPhase === 'open' && go('event')}
+          aria-disabled={evPhase === 'before'}
+          data-testid="menu-event"
+          data-phase={evPhase}
+        >
           <Sticky seed="menu-event" color="red" angle={-2} className="menu-scene__event-note">
             <span className="menu-scene__event-title red-pen">{tr.event.popTitle}</span>
-            <span className="menu-scene__event-text">{tr.event.popText}</span>
+            {evPhase === 'before' ? (
+              <span className="menu-scene__event-when red-pen" data-testid="menu-event-when">
+                {tr.event.startsAt(jstParts(EVENT.startMs))}
+              </span>
+            ) : (
+              <span className="menu-scene__event-text">{tr.event.popText}</span>
+            )}
           </Sticky>
         </button>
       )}

@@ -326,6 +326,7 @@ export const kanji: Dict = {
   event: {
     popTitle: '特別対戦イベント！',
     popText: 'アップデートで実装予定の、新キャラ達と戦っちゃおう！',
+    startsAt: (t) => `${t.y}年${t.m}月${t.d}日 ${t.hm}から！`,
     title: '特別対戦イベント',
     steps: { pack: 'パック', mine: '自分のデッキ' },
     askPack: '戦うパックを1つ選んでね（挑戦は1回だけ）',
@@ -1273,6 +1274,8 @@ export const kanji: Dict = {
     wipeText: 'カード・コイン・デッキ・成績がすべて消えて、初めて遊ぶ時と同じになります。',
     wipeYes: 'まっさらにする',
     done: 'できました',
+    eventClock: 'イベントの時刻',
+    eventClockSet: { before: '開始10秒前', ending: '終了10秒前', after: '終了後', real: '戻す' },
     lab: {
       title: 'カードを試す',
       note: '枠を選んでから、下のカードを押してね（長押しで詳しく見る）',
