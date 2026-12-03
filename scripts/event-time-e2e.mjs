@@ -22,26 +22,27 @@ async function start(size, { lang = 'hira', deviceAhead = 0 } = {}) {
     }, deviceAhead);
   }
   await p.page.waitForTimeout(1500);
-  await p.page.evaluate(async (lang) => {
-    const cs = await import('/src/save/cookieStore.ts');
-    const sd = await import('/src/save/saveData.ts');
-    const cards = await import('/src/data/cards.ts');
-    const d = sd.createDefaultSave();
-    for (const c of cards.CARD_LIST) d.collection[c.no] = 9;
-    d.tutorial = { done: true, gachaInviteShown: true, step: 0 };
-    d.loginBonus.claimedAt = Date.now();
-    d.settings.lang = lang;
-    d.tipsSeen = 63;
-    cs.persist({ jar: cs.browserCookieJar(), local: window.localStorage, secure: false }, d);
-  }, lang);
-  await p.page.goto(BASE + '?debug=1');
-  await p.page.waitForTimeout(2000);
-  await p.page.mouse.click(size.width / 2, size.height / 2);
-  await p.page.locator('.stage .menu-scene').first().waitFor().catch(async (e) => {
-    await p.page.screenshot({ path: 'screenshots/event_time_fail.png' });
-    throw e;
-  });
-  return p;
+  // 起動した直後のゲームがセーブを書き直すことがあるので、メニューが出るまで3回まで入れ直す
+  for (let i = 0; i < 3; i++) {
+    await p.page.evaluate(async (lang) => {
+      const cs = await import('/src/save/cookieStore.ts');
+      const sd = await import('/src/save/saveData.ts');
+      const cards = await import('/src/data/cards.ts');
+      const d = sd.createDefaultSave();
+      for (const c of cards.CARD_LIST) d.collection[c.no] = 9;
+      d.tutorial = { done: true, gachaInviteShown: true, step: 0 };
+      d.loginBonus.claimedAt = Date.now();
+      d.settings.lang = lang;
+      d.tipsSeen = 63;
+      cs.persist({ jar: cs.browserCookieJar(), local: window.localStorage, secure: false }, d);
+    }, lang);
+      await p.page.goto(BASE + '?debug=1');
+    await p.page.waitForTimeout(2000);
+    await p.page.mouse.click(size.width / 2, size.height / 2);
+    if (await p.page.locator('.stage .menu-scene').first().waitFor({ timeout: 8000 }).then(() => true, () => false)) return p;
+  }
+  await p.page.screenshot({ path: 'screenshots/event_time_fail.png' });
+  throw new Error('メニューが出ない');
 }
 const go = (page, r) => page.evaluate((r) => window.__otecaGo(r, null), r);
 const phase = (page) => page.getByTestId('menu-event').getAttribute('data-phase', { timeout: 3000 }).catch(() => null);
@@ -129,7 +130,10 @@ for (const size of SIZES) {
 for (const size of [...SIZES, { name: '390x844', width: 390, height: 844 }]) {
   const tag = size.name;
   for (const lang of ['hira', 'kanji']) {
-    const { page } = await start(size, { lang });
+    // 縦向きは「よこむきにしてね」が重なってメニューを押せないので、横向きでメニューまで進めてから縦にする
+    const portrait = size.width < size.height;
+    const { page } = await start(portrait ? SIZES[1] : size, { lang });
+    if (portrait) await page.setViewportSize({ width: size.width, height: size.height });
     for (const [ph, at] of [['before', START - 3600e3], ['open', START + 3600e3], ['after', Date.parse('2026-12-11T15:30:00+09:00') + 3600e3]]) {
       await page.evaluate(async (at) => (await import('/src/online/serverClock.ts')).setDebugNow(at), at);
       await page.waitForTimeout(1500);
@@ -145,7 +149,12 @@ for (const size of [...SIZES, { name: '390x844', width: 390, height: 844 }]) {
         const tb = box(t);
         const note2 = box(t.closest('.menu-scene__event-touch'));
         const hit = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
-        const texts = [...document.querySelectorAll('.menu-scene__event-title, .menu-scene__event-text')].map(box);
+        // 文字が書いてある所（行ごとの文字の幅。行の右の空いた所は数えない）
+        const texts = [...document.querySelectorAll('.menu-scene__event-title, .menu-scene__event-text')].flatMap((el) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          return [...r.getClientRects()];
+        });
         const inside = (a, o) => a.left >= o.left - 1 && a.right <= o.right + 1 && a.top >= o.top - 1 && a.bottom <= o.bottom + 1;
         return { text: t.textContent, overflow: t.scrollWidth > t.clientWidth + 1, inNote: inside(tb, note2), inStage: inside(note2, stage), covers: texts.some((x) => hit(note2, x)) };
       });
