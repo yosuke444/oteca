@@ -805,6 +805,11 @@ function logDetail(tr: Dict, r: LogRow): string {
       const name = pk ? packName(pk, currentLang()) : String(d.kind ?? '');
       return [L.gift(name, Number(d.count) || 0), receivedText(L, r)].filter(Boolean).join(sep);
     }
+    case 'chat-delete': {
+      // チャットを消した（企画者の指示）：どのメッセージ・送った日（いつ＝消した日時、だれに＝送り主）
+      if (typeof d.msgId !== 'number') return '';
+      return [L.chatMsg(d.msgId, date(d.sentAt)), typeof d.parent === 'number' ? L.chatReply(d.parent) : ''].filter(Boolean).join(sep);
+    }
     case 'suspend': {
       const parts = [tr.admin.suspend.days[Number(d.days)] ?? ''];
       if (typeof d.reason === 'string' && d.reason) parts.push(L.reason(d.reason));

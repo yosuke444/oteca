@@ -1,5 +1,5 @@
 // チャット（企画者の指示）の Worker の確かめ（scripts/worker-test.mjs から呼ぶ。手元の wrangler dev・まっさらな D1）
-// ①150字 ②NG ワード ③10秒（サーバー）④ファイルの量 ⑤中身で種類 ⑦@c・@ID の知らせ ⑧グッド ⑨返信 ⑩⑪通報・削除・編集は無い（消えるのは30日だけ） ⑫30日 ⑬なりすまし ⑭停止中
+// ①150字 ②NG ワード ③10秒（サーバー）④ファイルの量 ⑤中身で種類 ⑦@c・@ID の知らせ ⑧グッド ⑨返信 ⑩⑪一般の人の通報・削除・編集は無い ②③④⑤管理者だけが消せる ⑫30日 ⑬なりすまし ⑭停止中
 import { LOCAL_ADMIN_KEY as ADMIN, ORIGIN, api, pid, register, sleep, until } from './worker-dev.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -192,9 +192,43 @@ export async function chatChecks(B, check) {
   }
   check('⑩ 通報・削除・編集の道は無い（人のもの・自分のもの どちらも 404）', noRoutes.every((x) => x === 404), JSON.stringify(noRoutes));
   const still = (await list(G)).json.messages.find((m) => m.id === victims[0]);
-  check('⑪ 何をしてもメッセージは そのまま（文・ファイルは残る。「けされました」も無い）', still?.text === 'のこる メッセージ 0' && !('deleted' in still) && (await list(G, `&parent=${target}`)).json.messages.length === 2);
+  check('⑪ 何をしてもメッセージは そのまま（文・ファイルは残る。「けされました」も無い）', still?.text === 'のこる メッセージ 0' && still.deleted === false && (await list(G, `&parent=${target}`)).json.messages.length === 2);
   const fr2 = await fetch(`${B}/chat/file?s=${gif.json.message.file.shard}&id=${gif.json.message.file.id}`, { headers: { Origin: ORIGIN } });
   check('⑪ ファイルも30日たつまでは読める', fr2.status === 200);
+
+  // 管理者だけが消せる（企画者の指示）：② 文とファイルを消して「けされました」・返信は残る ③ すぐ全員へ ④ 管理キー・管理の合言葉が無ければ消せない ⑤ かんりログ
+  const adminDel = (id, headers = {}) => api(B, '/admin/chat-delete', { method: 'POST', origin: null, headers, body: { id } });
+  const before4 = (await list(G)).json.messages.find((m) => m.id === victims[1]);
+  const noKey = await adminDel(victims[1]);
+  const userTry = await api(B, '/admin/chat-delete', { method: 'POST', body: { id: victims[1], userId: A.id, token: A.token } });
+  const wrongKey = await api(B, '/admin/chat-delete', { method: 'POST', admin: 'nope', origin: null, body: { id: victims[1] }, headers: { 'CF-Connecting-IP': '203.0.113.77' } });
+  const fakeSession = await adminDel(victims[1], { 'x-admin-session': 'ab'.repeat(32) });
+  const after4 = (await list(G)).json.messages.find((m) => m.id === victims[1]);
+  check('④ 管理キー・管理の合言葉なしで Worker の消す処理を直接呼んでも消せない（401）', [noKey, userTry, wrongKey, fakeSession].every((r) => r.status === 401) && after4.deleted === false && after4.text === before4.text, JSON.stringify([noKey.status, userTry.status, wrongKey.status, fakeSession.status]));
+  // 管理画面と同じ：パスワードで入って、管理の合言葉で消す（返信が2つある親を消す）
+  const login = await api(B, '/admin-login', { method: 'POST', body: { password: ADMIN }, headers: { 'CF-Connecting-IP': '203.0.113.78' } });
+  const sessionH = { 'x-admin-session': login.json?.session ?? '' };
+  wsB.msgs.length = 0;
+  const gifMsg = gif.json.message;
+  const d1 = await adminDel(target, sessionH);
+  const d2 = await adminDel(gifMsg.id, sessionH);
+  const replyOfTarget = (await list(G, `&parent=${target}`)).json.messages[0];
+  const d3 = await adminDel(replyOfTarget.id, sessionH);
+  const gone = (await list(G)).json.messages.find((m) => m.id === target);
+  const th2 = (await list(G, `&parent=${target}`)).json;
+  check('② 管理者が消すと文とファイルが消えて「けされました」（deleted）。返信欄は残って見られる', d1.status === 200 && gone?.deleted === true && gone.text === '' && gone.file === null && th2.parent?.deleted === true && th2.messages.length === 2, JSON.stringify({ d1: d1.status, gone, n: th2.messages?.length }));
+  check('② 返信を消した時も同じ（返信は「けされました」になって残る）', d3.status === 200 && th2.messages.find((m) => m.id === replyOfTarget.id)?.deleted === true && th2.messages.find((m) => m.id === replyOfTarget.id)?.text === '');
+  const fileGone = await fetch(`${B}/chat/file?s=${gifMsg.file.shard}&id=${gifMsg.file.id}`, { headers: { Origin: ORIGIN } });
+  check('② 消したメッセージのファイルも消える（404）', d2.status === 200 && fileGone.status === 404);
+  await until(() => wsB.msgs.filter((m) => m.t === 'chat-del').length >= 3, 4000);
+  const dels = wsB.msgs.filter((m) => m.t === 'chat-del');
+  check('③ 消したことは開いている全員にすぐ届く（返信は親の id 付き）', dels.some((m) => m.id === target && m.parent === null) && dels.some((m) => m.id === replyOfTarget.id && m.parent === target));
+  check('消したメッセージにはグッド・新しい返信は付けられない（見るだけ）', (await call(C, '/chat/good', { id: target })).status === 409 && (await send(C, 'まだ？', { parent: target })).status === 409);
+  const logs = (await api(B, '/admin/log', { method: 'POST', origin: null, headers: sessionH, body: { page: 0 } })).json.rows.filter((r) => r.action === 'chat-delete');
+  const lg = logs.find((r) => JSON.parse(r.detail).msgId === target);
+  check('⑤ かんりログに記録が残る（どのメッセージ・送り主のID・消した日時）', logs.length === 3 && lg?.target === A.id && Math.abs(lg.at - Date.now()) < 60_000 && typeof JSON.parse(lg.detail).sentAt === 'number' && JSON.parse(logs.find((r) => JSON.parse(r.detail).msgId === replyOfTarget.id).detail).parent === target, JSON.stringify(logs));
+  check('もう一度消しても記録は増えない', (await adminDel(target, sessionH)).json?.already === true && (await api(B, '/admin/log', { method: 'POST', origin: null, headers: sessionH, body: { page: 0 } })).json.rows.filter((r) => r.action === 'chat-delete').length === 3);
+  check('一般の人の道で消す・直すことは今までどおりできない（404）', (await call(A, '/chat/delete', { id: victims[2] })).status === 404 && (await call(A, '/chat/edit', { id: victims[2], text: 'x' })).status === 404);
 
   // ⑭ 停止中は読めるが書けない
   await api(B, '/admin/suspend', { method: 'POST', admin: ADMIN, origin: null, body: { userId: H.id, days: 7, reason: '' } });

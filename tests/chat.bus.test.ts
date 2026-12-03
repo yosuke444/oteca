@@ -33,11 +33,12 @@ describe('CB01 知らせの印（⑦）', () => {
     const got: unknown[] = [];
     const off = onChatEvent((e) => got.push(e));
     expect(chatReceive(msg({ id: 5 }), ME)).toBe(true);
-    // 消えたことの知らせは無い（通報は無い。消えるのは30日たった時だけ）
-    expect(chatReceive(JSON.stringify({ t: 'chat-del', id: 5, parent: null }), ME)).toBe(false);
+    // 管理者が消したことも画面に配る（印は数えない）
+    expect(chatReceive(JSON.stringify({ t: 'chat-del', id: 5, parent: null }), ME)).toBe(true);
     expect(chatReceive(GIFT_PING, ME)).toBe(false);
     expect(chatReceive('gift', ME)).toBe(false);
     off();
-    expect(got.length).toBe(1);
+    expect(got.length).toBe(2);
+    expect(chatUnreadCount()).toBe(0);
   });
 });

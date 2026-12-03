@@ -9,7 +9,8 @@ import { chatUnread } from '../online/chatApi';
  * - ゲームを閉じていた人：起動した時に、サーバーに「前回チャットを見た後の知らせ」の数を聞く
  */
 
-export type ChatEvent = { t: 'chat'; m: ChatMessage; to: string[] };
+/** 新しいメッセージ・管理者が消したメッセージ */
+export type ChatEvent = { t: 'chat'; m: ChatMessage; to: string[] } | { t: 'chat-del'; id: number; parent: number | null };
 
 const listeners = new Set<(e: ChatEvent) => void>();
 const unreadListeners = new Set<() => void>();
@@ -29,6 +30,11 @@ export function chatReceive(raw: unknown, myId: string): boolean {
     e = JSON.parse(raw) as ChatEvent;
   } catch {
     return false;
+  }
+  if (e?.t === 'chat-del') {
+    if (typeof e.id !== 'number') return false;
+    listeners.forEach((f) => f(e));
+    return true;
   }
   if (e?.t !== 'chat' || !e.m || typeof e.m.id !== 'number') return false;
   if (open) lastSeenInChat = Math.max(lastSeenInChat, e.m.id);

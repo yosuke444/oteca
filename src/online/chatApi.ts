@@ -1,6 +1,7 @@
 import type { ChatFileKind } from '../chat/chatConfig';
 import { apiBase } from '../config/api';
 import { protocolVersion } from '../config/version';
+import { adminCall } from './adminApi';
 
 /**
  * チャット（企画者の指示）の Worker の呼び出し。本人の確かめは、ランキングと同じユーザーID と token。
@@ -19,6 +20,8 @@ export type ChatMessage = {
   all: boolean;
   goods: number;
   replies: number;
+  /** 管理者が消した（文とファイルは無い。返信欄は残る） */
+  deleted: boolean;
   good?: boolean;
 };
 /** 開いた時の自分の様子 */
@@ -64,6 +67,11 @@ export function chatSeen(id: Ident, msgId: number): Promise<ApiRes<{ ok: true }>
 
 export function chatGood(id: Ident, msgId: number): Promise<ApiRes<{ good: boolean; goods: number }>> {
   return postJson('/chat/good', id, { id: msgId });
+}
+
+/** 管理者だけ：メッセージ・返信を消す（Worker が管理の合言葉を確かめる。管理者でなければ断られる） */
+export function chatAdminDelete(msgId: number) {
+  return adminCall<{ ok: true }>('/admin/chat-delete', { id: msgId });
 }
 
 /** 送る（ファイルは1つまで。multipart：meta に JSON、file にファイル） */

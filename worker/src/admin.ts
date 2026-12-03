@@ -151,7 +151,7 @@ async function checkUsers(c: Db, input: unknown, now: number): Promise<CheckedUs
 }
 
 /** 管理者メニューの道（管理の合言葉でも使える） */
-export const ADMIN_MENU_PATHS = new Set(['/admin/user', '/admin/trophy', '/admin/trophy-batch', '/admin/gift', '/admin/check-users', '/admin/suspend', '/admin/unsuspend', '/admin/search', '/admin/log', '/admin/watch', '/admin/logout', '/admin/run-batch', '/admin/stats', '/admin/card-stats']);
+export const ADMIN_MENU_PATHS = new Set(['/admin/user', '/admin/trophy', '/admin/trophy-batch', '/admin/gift', '/admin/check-users', '/admin/suspend', '/admin/unsuspend', '/admin/search', '/admin/log', '/admin/watch', '/admin/logout', '/admin/run-batch', '/admin/stats', '/admin/card-stats', '/admin/chat-delete']);
 
 /** 管理者メニューの道（checkAdmin を通った後） */
 export async function adminRoute(p: string, b: Record<string, unknown>, c: Db, now: number, json: Json): Promise<Response | null> {

@@ -2,11 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { CHAT } from '../../chat/chatConfig';
 import { onChatEvent, setChatOpen } from '../../chat/chatBus';
 import { useT } from '../../i18n/useT';
-import { type ChatMe, type ChatMessage, type Ident, chatGood, chatList, chatSeen } from '../../online/chatApi';
+import { type ChatMe, type ChatMessage, type Ident, chatAdminDelete, chatGood, chatList, chatSeen } from '../../online/chatApi';
 import { ensureIdentity } from '../../online/rankingApi';
 import { useNav } from '../../router';
 import { useSave } from '../../state/SaveContext';
 import { OutdatedDialog, OutdatedGuard } from '../../ui/common/UpdateNotice';
+import { Dialog } from '../../ui/common/Dialog';
+import { isAdmin } from '../../online/adminApi';
 import { RoughBox } from '../../ui/rough/RoughBox';
 import { RoughButton } from '../../ui/rough/RoughButton';
 import { ChatComposer, type ChatErrorKey } from './ChatComposer';
@@ -17,7 +19,8 @@ import './chat.css';
  * チャット（企画者の指示）：チャンネルは1つ。開いたら一番下（最新）から。
  * - 見ている所の近くだけを持つ（上にスクロールしたら古い方を少しずつ読む。120件を超えたら遠い方を外す。下に戻ったら また読む）
  * - 新しいメッセージは届け係の WebSocket ですぐ出す。上の方を見ている時は動かさずに「あたらしい メッセージ ○けん ↓」
- * - 返信欄（1段だけ）・グッド。通報・自分で消す・直す は無い（メッセージが消えるのは、送ってから30日たった時だけ）
+ * - 返信欄（1段だけ）・グッド。一般の人には通報・自分で消す・直す は無い（行ごと消えるのは、送ってから30日たった時だけ）
+ * - 管理者になっている間（管理画面でパスワードを入れた。ページを閉じる・再読み込みするまで）だけ、すべてのメッセージと返信に「けす」
  */
 
 type Thread = { parent: ChatMessage | null; items: ChatMessage[]; more: boolean; loading: boolean };
@@ -40,6 +43,9 @@ export function ChatScene() {
   const [readyAt, setReadyAt] = useState(0);
   const [thread, setThread] = useState<Thread | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // 管理者か（画面を開いた時に決める。消せるかどうかは Worker が管理の合言葉で決める）
+  const [admin] = useState(isAdmin);
+  const [deleteOf, setDeleteOf] = useState<ChatMessage | null>(null);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [threadRoot, setThreadRoot] = useState<HTMLDivElement | null>(null);
 
@@ -192,6 +198,14 @@ export function ChatScene() {
   useEffect(
     () =>
       onChatEvent((e) => {
+        if (e.t === 'chat-del') {
+          // 管理者が消した：文とファイルを消して「けされました」（返信欄は残す）
+          const del = (m: ChatMessage): ChatMessage => (m.id === e.id ? { ...m, deleted: true, text: '', file: null } : m);
+          st.current.items = st.current.items.map(del);
+          setItems((prev) => prev.map(del));
+          setThread((t) => (t ? { ...t, parent: t.parent ? del(t.parent) : null, items: t.items.map(del) } : t));
+          return;
+        }
         const m = e.m;
         if (m.parent !== null) {
           addReply(m);
@@ -263,6 +277,15 @@ export function ChatScene() {
     },
     [ident, blocked],
   );
+  const onAdminDelete = useCallback((m: ChatMessage) => setDeleteOf(m), []);
+  const doDelete = async () => {
+    const m = deleteOf;
+    setDeleteOf(null);
+    if (!m) return;
+    const r = await chatAdminDelete(m.id);
+    if (r.ok) patch(m.id, (x) => ({ ...x, deleted: true, text: '', file: null }));
+    else say(tr.chat.adminDeleteFailed);
+  };
   const openThread = useCallback(
     async (m: ChatMessage) => {
       if (!ident) return;
@@ -312,7 +335,7 @@ export function ChatScene() {
           {phase === 'ready' && hasOlder && <p className="chat-list__note pencil">{tr.chat.loading}</p>}
           {phase === 'ready' && !items.length && <p className="chat-list__note pencil" data-testid="chat-empty">{tr.chat.empty}</p>}
           {items.map((m) => (
-            <ChatMessageView key={m.id} m={m} myId={myId} root={root} lite={lite} onGood={onGood} onReply={openThread} />
+            <ChatMessageView key={m.id} m={m} myId={myId} root={root} lite={lite} onGood={onGood} onReply={openThread} onAdminDelete={admin ? onAdminDelete : undefined} />
           ))}
           {phase === 'ready' && hasNewer && <p className="chat-list__note pencil">{tr.chat.loading}</p>}
         </div>
@@ -337,7 +360,7 @@ export function ChatScene() {
               </RoughButton>
             </div>
             <div className="chat-thread__list" ref={setThreadRoot}>
-              {thread.parent && <ChatMessageView m={thread.parent} myId={myId} root={threadRoot} lite={lite} inThread onGood={onGood} />}
+              {thread.parent && <ChatMessageView m={thread.parent} myId={myId} root={threadRoot} lite={lite} inThread onGood={onGood} onAdminDelete={admin ? onAdminDelete : undefined} />}
               <div className="chat-thread__replies">
                 {thread.more && (
                   <button type="button" className="chat-act" onClick={() => void olderReplies()}>
@@ -347,17 +370,36 @@ export function ChatScene() {
                 {thread.loading && <p className="chat-list__note pencil">{tr.chat.loading}</p>}
                 {!thread.loading && !thread.items.length && <p className="chat-list__note pencil">{tr.chat.noReplies}</p>}
                 {thread.items.map((m) => (
-                  <ChatMessageView key={m.id} m={m} myId={myId} root={threadRoot} lite={lite} inThread onGood={onGood} />
+                  <ChatMessageView key={m.id} m={m} myId={myId} root={threadRoot} lite={lite} inThread onGood={onGood} onAdminDelete={admin ? onAdminDelete : undefined} />
                 ))}
               </div>
             </div>
-            {thread.parent && (
+            {thread.parent && !thread.parent.deleted && (
               <ChatComposer seed="chat-reply" ident={ident} parent={thread.parent.id} readyAt={readyAt} onCooldown={cooldown} blocked={blocked} onSent={onSent} onOld={onOld} />
             )}
           </RoughBox>
         </div>
       )}
 
+      {deleteOf && (
+        <Dialog
+          seed="chat-admin-delete"
+          title={tr.chat.adminDeleteTitle}
+          onClose={() => setDeleteOf(null)}
+          actions={
+            <>
+              <RoughButton seed="chat-admin-delete-no" onClick={() => setDeleteOf(null)}>
+                {tr.common.cancel}
+              </RoughButton>
+              <RoughButton seed="chat-admin-delete-yes" stroke="var(--pen-red)" onClick={() => void doDelete()} data-testid="chat-admin-delete-yes">
+                <span className="red-pen">{tr.chat.adminDeleteYes}</span>
+              </RoughButton>
+            </>
+          }
+        >
+          {tr.chat.adminDeleteText}
+        </Dialog>
+      )}
       {toast && (
         <p className="chat-toast" data-testid="chat-toast">
           {toast}

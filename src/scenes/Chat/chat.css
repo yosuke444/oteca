@@ -131,6 +131,12 @@
   border-radius: 4px;
   padding: 0 3px;
 }
+.chat-msg__deleted {
+  font-size: 18px;
+}
+.chat-msg--deleted .chat-msg__name {
+  color: var(--pencil);
+}
 .chat-msg__foot {
   display: flex;
   gap: 8px;
@@ -148,6 +154,13 @@
 }
 .chat-act.is-on {
   background: var(--marker-yellow);
+  border-color: var(--pen-red);
+}
+
+/* 管理者だけの「けす」 */
+.chat-act--admin-delete {
+  margin-left: auto;
+  color: var(--pen-red);
   border-color: var(--pen-red);
 }
 

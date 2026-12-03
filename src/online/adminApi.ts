@@ -2,33 +2,26 @@ import { apiBase } from '../config/api';
 
 /**
  * 管理者メニュー（v2.0-J。SPEC §7 S20）とサーバーの やりとり。
- * パスワード（管理キー）は Worker が確かめる。端末には覚えない（ログインで受け取る「管理の合言葉」だけを、タブの間だけ覚える）。
+ * パスワード（管理キー）は Worker が確かめる。端末には覚えない（ログインで受け取る「管理の合言葉」だけを、このページの間だけ覚える）。
+ * 管理者になっている状態は、ページを閉じるか再読み込みするまで（企画者の指示。チャットの「けす」。保存領域には書かない＝メモリだけ）。
  */
 
-const SESSION_KEY = 'oteca.adminSession';
 const TIMEOUT_MS = 10000;
 
 type Session = { session: string; expires: number };
 
+/** 管理の合言葉（メモリだけ。ページを閉じる・再読み込みすると消える） */
+let current: Session | null = null;
+
 function readSession(): Session | null {
-  try {
-    const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') as Session | null;
-    return s && typeof s.session === 'string' && s.expires > Date.now() ? s : null;
-  } catch {
-    return null;
-  }
+  return current && current.expires > Date.now() ? current : null;
 }
 
 function writeSession(s: Session | null): void {
-  try {
-    if (s) sessionStorage.setItem(SESSION_KEY, JSON.stringify(s));
-    else sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    // 覚えられなくても、今の画面では使える
-  }
+  current = s;
 }
 
-/** このタブで管理者メニューに入っているか（ページを閉じるまで） */
+/** 管理者になっているか（ページを閉じる・再読み込みするまで） */
 export function isAdmin(): boolean {
   return readSession() !== null;
 }

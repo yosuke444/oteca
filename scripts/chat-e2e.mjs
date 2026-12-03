@@ -339,6 +339,74 @@ try {
     await shot(A.page, tag, '5_thread_mine');
     await A.page.getByTestId('chat-thread-close').click();
 
+    // ---------------------------------------------------------------- 管理者だけが消せる（企画者の指示）
+    // ① 管理画面でパスワードを入れた時だけ「けす」（A は O＋T でパスワードを入れる。B は一般の人）
+    check((await A.page.getByTestId('chat-admin-delete').count()) === 0, `${tag} ① パスワードを入れる前は「けす」が無い`);
+    await go(A.page, 'settings');
+    await A.page.waitForTimeout(600);
+    await A.page.keyboard.down('KeyO');
+    await A.page.keyboard.down('KeyT');
+    await A.page.keyboard.up('KeyT');
+    await A.page.keyboard.up('KeyO');
+    await A.page.getByTestId('admin-password').fill(ADMIN);
+    await A.page.getByTestId('admin-login-go').click();
+    await A.page.getByTestId('admin-scene').waitFor();
+    await go(A.page, 'chat');
+    await A.page.getByTestId('chat-input').waitFor({ timeout: 15000 });
+    await A.page.waitForTimeout(800);
+    const nMsgA = await A.page.locator('[data-testid="chat-msg"]').count();
+    const nDelA = await A.page.getByTestId('chat-admin-delete').count();
+    check(nMsgA > 0 && nDelA === nMsgA, `${tag} ① 管理者の時は、すべてのメッセージに「けす」（${nDelA}/${nMsgA}）`);
+    check((await B.page.getByTestId('chat-admin-delete').count()) === 0, `${tag} ① ほかの人（パスワードを入れていない）には出ない`);
+    await shot(A.page, tag, '6_admin');
+    const parentA = A.page.locator('[data-testid="chat-msg"]', { hasText: 'みんな あつまれ' }).first();
+    await parentA.getByTestId('chat-reply').click();
+    await A.page.getByTestId('chat-thread').waitFor();
+    await A.page.waitForTimeout(600);
+    const inTh = A.page.getByTestId('chat-thread');
+    check((await inTh.getByTestId('chat-admin-delete').count()) === (await inTh.locator('[data-testid="chat-msg"]').count()), `${tag} ① 返信欄の中の返信にも「けす」`);
+    await shot(A.page, tag, '7_admin_thread');
+    // 返信を消す → 確認 → けされました（B の返信欄にもリアルタイム）
+    await B.page.locator('[data-testid="chat-msg"]', { hasText: 'みんな あつまれ' }).first().getByTestId('chat-reply').click();
+    await B.page.getByTestId('chat-thread').waitFor();
+    await inTh.locator('[data-testid="chat-msg"]', { hasText: 'へんじ だよ' }).first().getByTestId('chat-admin-delete').click();
+    await A.page.getByTestId('chat-admin-delete-yes').waitFor();
+    await shot(A.page, tag, '8_admin_confirm');
+    await A.page.getByTestId('chat-admin-delete-yes').click();
+    await B.page.getByTestId('chat-thread').getByTestId('chat-deleted').waitFor({ timeout: 8000 }).catch(() => {});
+    check((await B.page.getByTestId('chat-thread').getByTestId('chat-deleted').count()) === 1, `${tag} ② ③ 返信を消すと「けされました」（ほかのタブにもリアルタイム）`);
+    await B.page.getByTestId('chat-thread-close').click();
+    await A.page.getByTestId('chat-thread-close').click();
+    // 親を消す
+    await parentA.getByTestId('chat-admin-delete').click();
+    await A.page.getByTestId('chat-admin-delete-yes').click();
+    const delB = B.page.locator('[data-testid="chat-msg"]', { has: B.page.getByTestId('chat-deleted') }).first();
+    await delB.waitFor({ timeout: 8000 }).catch(() => {});
+    check((await delB.count()) === 1 && !(await delB.innerText()).includes('みんな あつまれ'), `${tag} ② ③ 消すと「このメッセージは けされました」（ほかのタブにもリアルタイム）`);
+    await B.page.getByTestId('chat-list').evaluate((el) => (el.scrollTop = 0));
+    await B.page.waitForTimeout(600);
+    await shot(B.page, tag, '9_deleted');
+    await delB.getByTestId('chat-reply').click();
+    await B.page.getByTestId('chat-thread').waitFor();
+    await B.page.waitForTimeout(600);
+    check((await B.page.getByTestId('chat-thread').locator('[data-testid="chat-msg"]').count()) === 2, `${tag} ② 消したメッセージの返信欄は残って見られる`);
+    check((await B.page.getByTestId('chat-compose-reply').count()) === 0, `${tag} 消したメッセージには新しい返信を書けない`);
+    await shot(B.page, tag, '10_deleted_thread');
+    await B.page.getByTestId('chat-thread-close').click();
+    // ⑤ かんりログ
+    const logRows = (await api(W, '/admin/log', { method: 'POST', admin: ADMIN, origin: null, body: { page: 0 } })).json.rows.filter((r) => r.action === 'chat-delete');
+    check(logRows.length >= 2 && logRows.every((r) => /^[0-9]{15}$/.test(r.target) && JSON.parse(r.detail).msgId > 0), `${tag} ⑤ かんりログに記録（${logRows.length}件）`);
+    // 管理者の状態は再読み込みまで（管理キー・合言葉を端末に保存しない）
+    const stored = await A.page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.cookie);
+    check(!stored.includes(ADMIN) && !/adminSession|admin-session/.test(stored), `${tag} 管理キー・管理の合言葉を端末に保存しない`);
+    await A.page.reload();
+    await A.page.waitForTimeout(1500);
+    await A.page.mouse.click(size.width / 2, size.height / 2);
+    await A.page.locator('.stage .menu-scene').first().waitFor();
+    await openChat(A.page);
+    await A.page.waitForTimeout(800);
+    check((await A.page.getByTestId('chat-admin-delete').count()) === 0, `${tag} 再読み込みしたら管理者ではなくなる（「けす」が出ない）`);
+
     for (const p of [A, B, Cc]) {
       const errs = p.errors.filter((e) => !/favicon|ERR_CONNECTION|Failed to load resource|net::ERR/.test(e));
       if (errs.length) problems.push(`${tag} エラー：${errs.slice(0, 3).join(' / ')}`);

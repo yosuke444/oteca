@@ -839,3 +839,12 @@
 - [x] Worker の /chat/report の処理と、D1 の chat_reports の表・reports・deleted・report_day の列を外した（0006_chat.sql は本番に まだ入れていないので、その中から外した。手元の D1 からも外した）
 - [x] テスト：通報のテストを外し、「通報・削除・編集のボタンがどこにも無い」に置きかえ（tests/chat.nobuttons.test.ts CN01・npm run test:worker の ⑩⑪＝道が無い（404）・何をしても そのまま、scripts/chat-e2e.mjs＝自分・人・返信欄の中にボタンが無い）
 - [x] 確かめ：npm test 742・npm run test:worker 181・scripts/chat-e2e.mjs 問題なし・npm run build・npm run test:slow 44
+
+## チャット：管理者だけが消せる（企画者の指示。2026-12-03）
+
+- [x] 管理画面でパスワードを入れている間だけ、すべてのメッセージと返信に「けす」（ChatMessageView の onAdminDelete。管理者でない時は渡さない）→ 確認 → 文とファイルを消して「このメッセージは けされました」（返信欄は残る・新しい返信とグッドは付けない）
+- [x] Worker：POST /admin/chat-delete（ADMIN_MENU_PATHS。管理の合言葉か管理キーを checkAdmin で確かめてから。chat_messages.deleted を 0006_chat.sql に戻した＝本番に まだ入れていない）。届け係で chat-del を全員へ。かんりログ（chat-delete：だれに＝送り主のID・なかみ＝メッセージの番号と送った日・いつ＝消した日時）
+- [x] 管理者の状態はページを閉じるか再読み込みするまで：src/online/adminApi.ts の管理の合言葉を sessionStorage からメモリだけにした（管理画面も再読み込みでパスワードを入れ直す）。管理キーは端末に保存しない
+- [x] 一般の人の 自分で消す・直す・通報 は今までどおり無い（/chat/delete・/chat/edit・/chat/report は 404）
+- [x] テスト：tests/chat.nobuttons.test.ts（① 管理者の時だけ「けす」・消したものの表示）・chat.bus（chat-del）・npm run test:worker（②③④⑤）・scripts/chat-e2e.mjs（O＋T でパスワード → 「けす」→ ほかのタブにリアルタイム・返信欄は残る・かんりログ・再読み込みで管理者でなくなる。スクショ 6_admin・7_admin_thread・8_admin_confirm・9_deleted・10_deleted_thread）
+- [x] 確かめ：npm test 743・npm run test:worker 190・scripts/chat-e2e.mjs 問題なし・npm run build・npm run test:slow 44

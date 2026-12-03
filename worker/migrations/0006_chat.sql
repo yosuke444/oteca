@@ -1,6 +1,7 @@
 -- チャット（企画者の指示）。チャンネルは1つ。ファイルの中身は別のデータベース（oteca-chat-files-0〜7。migrations-files）に置き、ここには目印だけ
 -- parent：返信なら親のメッセージの id（返信への返信は無い）。name：送った時の名前（あとで名前を変えても昔のまま）
--- メッセージが消えるのは、送ってから30日たった時だけ（Cron で行ごと消す。通報・自分で消す・直す は無い）
+-- 行ごと消えるのは、送ってから30日たった時だけ（Cron）。通報・自分で消す・直す は無い
+-- deleted：管理者が消した（文とファイルは消して「このメッセージは けされました」だけ残す。返信欄は残す）
 CREATE TABLE IF NOT EXISTS chat_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   parent INTEGER,
@@ -16,7 +17,8 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   file_h INTEGER,
   mention_all INTEGER NOT NULL DEFAULT 0,
   goods INTEGER NOT NULL DEFAULT 0,
-  replies INTEGER NOT NULL DEFAULT 0
+  replies INTEGER NOT NULL DEFAULT 0,
+  deleted INTEGER NOT NULL DEFAULT 0
 );
 -- 返信欄を読む（返信だけに索引。ふつうのメッセージは書く行を増やさない）
 CREATE INDEX IF NOT EXISTS chat_replies ON chat_messages (parent, id) WHERE parent IS NOT NULL;

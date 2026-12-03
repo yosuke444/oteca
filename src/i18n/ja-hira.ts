@@ -668,7 +668,10 @@ export const hira = {
       notReceived: 'まだ うけとって いない',
       reason: (r: string) => `りゆう：${r}`,
       cond: (label: string, v: string) => `${label}：${v}`,
-      actions: { login: 'はいった', lock: 'まちがえすぎ', trophy: 'トロフィー', gift: 'プレゼント', suspend: 'ていし', unsuspend: 'ていし とりけし', search: 'けんさく', watch: 'かんせん' } as Record<string, string>,
+      /** チャットを消した（どのメッセージ・送った日） */
+      chatMsg: (id: number, date: string) => `メッセージ ばんごう ${id}（${date}に おくった）`,
+      chatReply: (parent: number) => `ばんごう ${parent} への へんじ`,
+      actions: { login: 'はいった', lock: 'まちがえすぎ', trophy: 'トロフィー', gift: 'プレゼント', suspend: 'ていし', unsuspend: 'ていし とりけし', search: 'けんさく', watch: 'かんせん', 'chat-delete': 'チャットを けした' } as Record<string, string>,
     },
   },
 
@@ -719,6 +722,14 @@ export const hira = {
     replies: (n: number) => (n ? `へんじ ${n}` : 'へんじ'),
     download: 'ほぞん',
     nameless: 'ななし',
+    /** 管理者が消したメッセージ（返信欄は残る） */
+    deleted: 'この メッセージは けされました',
+    /** 管理者だけ（管理画面でパスワードを入れている間） */
+    adminDelete: 'けす',
+    adminDeleteTitle: 'この メッセージを けす？',
+    adminDeleteText: 'ぶんと ファイルを けして「この メッセージは けされました」だけ のこします。へんじらんは のこります。かんりログに きろくされます',
+    adminDeleteYes: 'けす',
+    adminDeleteFailed: 'けせませんでした（かんりしゃの じかんが きれたかも。もう いちど パスワードを いれてね）',
     newMessages: (n: number) => `あたらしい メッセージ ${n}けん ↓`,
     toLatest: 'いちばん あたらしい ところへ ↓',
     loading: 'よみこみ ちゅう…',

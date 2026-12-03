@@ -14,7 +14,8 @@ import { randomHex, sameText, sha256Hex } from './util';
  * - 字数・NG ワード・10秒・ファイルの種類と大きさ・1日の量は、ぜんぶサーバーでも確かめる（端末と同じ src/chat の決まり）
  * - ファイルは D1 のファイル専用のデータベース8つ（FILES0〜7）に、送った日で4日ずつ順に入れる（R2 は使わない）
  * - 新しいメッセージは、届け係（GiftHub。トロフィあげと同じ WebSocket）で開いている全員にすぐ送る
- * - メッセージが消えるのは、送ってから30日たった時だけ（Cron の chatCleanup。返信・グッド・ファイルごと）。通報・自分で消す・直す はしない（企画者の指示）
+ * - 行ごと消えるのは、送ってから30日たった時だけ（Cron の chatCleanup。返信・グッド・ファイルごと）。通報・自分で消す・直す はしない（企画者の指示）
+ * - 管理者だけが消せる（chatAdminDelete。管理の合言葉・管理キーを Worker が確かめる）：文とファイルを消して「けされました」だけ残す。返信欄は残す
  */
 
 export type ChatCtx = Db & {
@@ -36,6 +37,8 @@ export type ChatMessage = {
   all: boolean;
   goods: number;
   replies: number;
+  /** 管理者が消した（文とファイルは無い） */
+  deleted: boolean;
   /** 自分がグッドを付けているか（読む人ごと。知らせには入れない） */
   good?: boolean;
 };
@@ -56,8 +59,9 @@ type Row = {
   mention_all: number;
   goods: number;
   replies: number;
+  deleted: number;
 };
-const COLS = `id, parent, user_id, name, text, created, file_id, file_kind, file_size, file_shard, file_w, file_h, mention_all, goods, replies`;
+const COLS = `id, parent, user_id, name, text, created, file_id, file_kind, file_size, file_shard, file_w, file_h, mention_all, goods, replies, deleted`;
 
 function toMessage(r: Row): ChatMessage {
   return {
@@ -65,15 +69,16 @@ function toMessage(r: Row): ChatMessage {
     parent: r.parent,
     userId: r.user_id,
     name: r.name,
-    text: r.text,
+    text: r.deleted ? '' : r.text,
     at: r.created,
     file:
-      r.file_id && r.file_kind
+      !r.deleted && r.file_id && r.file_kind
         ? { id: r.file_id, kind: r.file_kind as ChatFileKind, size: r.file_size ?? 0, shard: r.file_shard ?? 0, w: r.file_w ?? 0, h: r.file_h ?? 0 }
         : null,
     all: r.mention_all === 1,
     goods: r.goods,
     replies: r.replies,
+    deleted: r.deleted === 1,
   };
 }
 
@@ -276,8 +281,10 @@ async function post(c: ChatCtx, me: { id: string; name: string }, b: Record<stri
   const parent = b.parent === undefined || b.parent === null ? null : b.parent;
   if (parent !== null) {
     if (!isMsgId(parent)) return json({ error: 'bad' }, 400);
-    const pr = (await c.all<{ parent: number | null }>(`SELECT parent FROM chat_messages WHERE id = ?`, parent))[0];
+    const pr = (await c.all<{ parent: number | null; deleted: number }>(`SELECT parent, deleted FROM chat_messages WHERE id = ?`, parent))[0];
     if (!pr || pr.parent !== null) return json({ error: 'gone' }, 404);
+    // 管理者が消したメッセージの返信欄は見られるが、新しい返信は付けない
+    if (pr.deleted) return json({ error: 'gone' }, 409);
   }
   const day = chatDay(now);
   // 無料枠を守る：全体の1日の投稿が多すぎる日は止める
@@ -384,6 +391,7 @@ async function post(c: ChatCtx, me: { id: string; name: string }, b: Record<stri
     all: ment.all,
     goods: 0,
     replies: 0,
+    deleted: false,
   };
   await broadcast(c, { t: 'chat', m: msg, to: ment.ids.filter((x) => x !== me.id) });
   return json({ ok: true, message: { ...msg, good: false } });
@@ -403,8 +411,9 @@ async function broadcast(c: ChatCtx, body: unknown): Promise<void> {
 // ---------------------------------------------------------------- グッド（1人1回。もう一度で取り消し）
 async function good(c: ChatCtx, userId: string, id: unknown): Promise<Response> {
   if (!isMsgId(id)) return json({ error: 'bad' }, 400);
-  const m = (await c.all<{ id: number }>(`SELECT id FROM chat_messages WHERE id = ?`, id))[0];
+  const m = (await c.all<{ deleted: number }>(`SELECT deleted FROM chat_messages WHERE id = ?`, id))[0];
   if (!m) return json({ error: 'gone' }, 404);
+  if (m.deleted) return json({ error: 'gone' }, 409);
   const add = await c.run(`INSERT INTO chat_goods (msg_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, id, userId);
   if (add.meta.changes) {
     const r = await c.all<{ goods: number }>(`UPDATE chat_messages SET goods = goods + 1 WHERE id = ? RETURNING goods`, id);
@@ -415,6 +424,27 @@ async function good(c: ChatCtx, userId: string, id: unknown): Promise<Response> 
     ? await c.all<{ goods: number }>(`UPDATE chat_messages SET goods = MAX(0, goods - 1) WHERE id = ? RETURNING goods`, id)
     : await c.all<{ goods: number }>(`SELECT goods FROM chat_messages WHERE id = ?`, id);
   return json({ good: false, goods: r[0]?.goods ?? 0 });
+}
+
+// ---------------------------------------------------------------- 管理者が消す（POST /admin/chat-delete。index.ts で管理の合言葉・管理キーを確かめてから呼ぶ）
+/** 文とファイルを消して「このメッセージは けされました」だけ残す（返信欄は残す）。かんりログに記録し、開いている全員にすぐ知らせる */
+export async function chatAdminDelete(c: ChatCtx, id: unknown, log: (target: string, detail: unknown) => Promise<void>): Promise<Response> {
+  if (!isMsgId(id)) return json({ error: 'bad' }, 400);
+  const m = (await c.all<{ user_id: string; parent: number | null; created: number; deleted: number; file_id: string | null; file_shard: number | null }>(
+    `SELECT user_id, parent, created, deleted, file_id, file_shard FROM chat_messages WHERE id = ?`,
+    id,
+  ))[0];
+  if (!m) return json({ error: 'gone' }, 404);
+  if (m.deleted) return json({ ok: true, already: true });
+  await c.batch([
+    { q: `UPDATE chat_messages SET deleted = 1, text = '', file_id = NULL, file_kind = NULL, file_size = NULL, file_shard = NULL, file_w = NULL, file_h = NULL, mention_all = 0 WHERE id = ?`, binds: [id] },
+    { q: `DELETE FROM chat_mentions WHERE msg_id = ?`, binds: [id] },
+  ]);
+  if (m.file_id && m.file_shard !== null) await c.files(m.file_shard).run(`DELETE FROM chat_files WHERE id = ?`, m.file_id);
+  // かんりログ：どのメッセージ・送り主のID（だれに）・消した日時（いつ）。送った日時と、返信かも残す（文は残さない）
+  await log(m.user_id, { msgId: id, sentAt: m.created, ...(m.parent !== null ? { parent: m.parent } : {}) });
+  await broadcast(c, { t: 'chat-del', id, parent: m.parent });
+  return json({ ok: true });
 }
 
 // ---------------------------------------------------------------- ファイルを返す
