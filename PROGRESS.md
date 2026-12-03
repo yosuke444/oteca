@@ -848,3 +848,4 @@
 - [x] 一般の人の 自分で消す・直す・通報 は今までどおり無い（/chat/delete・/chat/edit・/chat/report は 404）
 - [x] テスト：tests/chat.nobuttons.test.ts（① 管理者の時だけ「けす」・消したものの表示）・chat.bus（chat-del）・npm run test:worker（②③④⑤）・scripts/chat-e2e.mjs（O＋T でパスワード → 「けす」→ ほかのタブにリアルタイム・返信欄は残る・かんりログ・再読み込みで管理者でなくなる。スクショ 6_admin・7_admin_thread・8_admin_confirm・9_deleted・10_deleted_thread）
 - [x] 確かめ：npm test 743・npm run test:worker 190・scripts/chat-e2e.mjs 問題なし・npm run build・npm run test:slow 44
+- [x] 直した所：チャットを開いた時、セーブは登録済みなのにサーバーに自分の行が無い（401）と「サーバーに つながりません」になっていた → ランキングと同じに、同じユーザーID と token で登録し直してから もう1回読む（rankingApi の registerAgain を使う）。npm test 743・test:slow 44

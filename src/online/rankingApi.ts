@@ -116,7 +116,7 @@ async function registerUser(save: SaveData, update: Update, allowNewId: boolean)
 }
 
 /** サーバーに自分の行が無かった（401）：同じユーザーID と token で登録し直す（ユーザーID は変えない） */
-async function registerAgain(save: SaveData, update: Update, id: Identity): Promise<boolean> {
+export async function registerAgain(save: SaveData, update: Update, id: Identity): Promise<boolean> {
   return !!(await registerUser({ ...save, userId: id.userId, ranking: { ...save.ranking, token: id.token } }, update, false));
 }
 

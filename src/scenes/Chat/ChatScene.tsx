@@ -3,7 +3,7 @@ import { CHAT } from '../../chat/chatConfig';
 import { onChatEvent, setChatOpen } from '../../chat/chatBus';
 import { useT } from '../../i18n/useT';
 import { type ChatMe, type ChatMessage, type Ident, chatAdminDelete, chatGood, chatList, chatSeen } from '../../online/chatApi';
-import { ensureIdentity } from '../../online/rankingApi';
+import { ensureIdentity, registerAgain } from '../../online/rankingApi';
 import { useNav } from '../../router';
 import { useSave } from '../../state/SaveContext';
 import { OutdatedDialog, OutdatedGuard } from '../../ui/common/UpdateNotice';
@@ -78,7 +78,9 @@ export function ChatScene() {
       if (!alive) return;
       if (!id) return setPhase('offline');
       setIdent(id);
-      const r = await chatList(id, { open: true });
+      let r = await chatList(id, { open: true });
+      // サーバーに自分の行が無かった（データベースを作り直した・消された時など）：同じユーザーID と token で登録し直して、もう1回だけ読む（ランキングと同じ）
+      if (!r.ok && r.error === 'auth' && (await registerAgain(save, update, id))) r = await chatList(id, { open: true });
       if (!alive) return;
       if (!r.ok) {
         if (r.error === 'old') setOld(true);
