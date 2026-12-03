@@ -91,6 +91,11 @@ export type MsgBody = {
    */
   hash: { turn: number; hash: string; game: number; mismatch?: boolean; winner?: Side };
   stamp: { id: number };
+  /**
+   * 操作の制限時間の残り（企画者の指示。見せるためだけ。状態は変えない）：操作する人の端末が、数え始め・止めた・続けた時と数秒ごとに送る。
+   * 受け取った端末は、この残り時間から数字を出す（2つの画面で数字の出る時刻をそろえる）。時間切れの操作は、操作する人の端末が ふつうの action で送る
+   */
+  clock: { game: number; key: string; left: number; running: boolean };
   rematch: { game: number };
   leave: Record<string, never>;
   /** n は追加：自分が送った操作の数（相手が取りこぼしに気づけるように） */

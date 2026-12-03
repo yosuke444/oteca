@@ -65,6 +65,7 @@ export const kanji: Dict = {
   },
 
   battle: {
+    countdown: (n, first) => (first ? `${n}!` : `${n}`),
     usedMark: (item: string) => `${item}済み`,
     noHealMark: '回復できない',
     noHealCross: '×',
@@ -1103,7 +1104,7 @@ export const kanji: Dict = {
         pages: [
           { title: 'レート対戦', lines: ['知らない人と1対1で対戦するよ', `初めのレートは${n.online.rateStart}。勝つと上がって、負けると下がるよ`, '強い相手に勝つほど、たくさん上がるよ', '途中でページを閉じると負けになるよ'] },
           { title: 'フレンド対戦', lines: ['友達と同じ部屋番号を入れてね', `部屋には${n.online.roomMax}人まで入れるよ。相手を選んで申し込もう`, '2人だけならすぐに始まるよ'] },
-          { title: 'コイン', lines: [`勝っても負けても${n.online.friend}コインもらえるよ（レート対戦も${n.online.rate}コイン）`, `どちらも${n.online.minTurns}ターン以上戦った試合だけ`, `コインがもらえるのは1日${n.online.dailyLimit}試合まで`] },
+          { title: 'コインと制限時間', lines: [`自分の番は${n.online.turnSeconds}秒（演出の間は止まるよ）。残り${n.online.marks}秒で、真ん中に数が出るよ`, '時間が切れると、攻撃できる時は自動で攻撃してターンが終わるよ（選ぶ途中なら自動で選ばれるよ）', `勝っても負けても${n.online.friend}コインもらえるよ（レート対戦も${n.online.rate}コイン）`, `どちらも${n.online.minTurns}ターン以上戦った試合だけ`, `コインがもらえるのは1日${n.online.dailyLimit}試合まで`] },
         ],
       }),
       cpu: (n, w) => ({
@@ -1291,6 +1292,8 @@ export const kanji: Dict = {
         }`,
         `カードは${drawEvery}ターンに1回、ターンの始めに1枚引けます。`,
       ],
+      timeLimit: (sec) =>
+        `フレンド対戦・レート対戦では、自分の番は**${sec}秒**（演出の間は止まります）。時間が切れると、攻撃できる時はサイコロを振って攻撃して、ターンが終わります（選ぶ途中なら、自動で選ばれます）。`,
       more: (a, b, c) => `カードを引くのは、自分の${a}・${b}・${c}ターン目…。山札がなくなっても負けにはなりません。`,
     },
     p4: {

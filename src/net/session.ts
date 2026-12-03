@@ -142,7 +142,7 @@ type GameNeg = {
 };
 
 /** 対戦の中の通信（相手とだけやりとりする）。部屋の通信は誰とでも */
-const MATCH_TYPES: ReadonlySet<Msg['t']> = new Set(['deck', 'reveal', 'action', 'resend', 'hash', 'stamp', 'rematch', 'leave', 'back']);
+const MATCH_TYPES: ReadonlySet<Msg['t']> = new Set(['deck', 'reveal', 'action', 'resend', 'hash', 'stamp', 'clock', 'rematch', 'leave', 'back']);
 
 export class OnlineSession {
   // ---------------------------------------------------------------- 知らせ（画面が差し込む）
@@ -151,6 +151,8 @@ export class OnlineSession {
   onRemoteAction: (a: Action) => void = () => {};
   onConnection: (c: Connection) => void = () => {};
   onStamp: (id: number) => void = () => {};
+  /** 相手の制限時間の残り（企画者の指示。見せるためだけ） */
+  onClock: (c: { key: string; left: number; running: boolean }) => void = () => {};
   /** 相手が「もういっかい」を押した */
   onOpponentRematch: () => void = () => {};
   /** 決着の結果が2人でそろったか（そろった時だけ勝敗を記録する） */
@@ -304,6 +306,12 @@ export class OnlineSession {
     // 観戦者にも（v2.0-J）
     for (const [peer, sp] of this.spectators)
       if (sp.watching) this.send(makeMsg('specAction', this.opts.protocol, { game: this.game, side: this.role, seq: body.seq, action: body.action }), peer);
+  }
+
+  /** 操作の制限時間の残りを相手に知らせる（見せるためだけ。企画者の指示） */
+  sendClock(key: string, left: number, running: boolean): void {
+    if (!this.neg?.started) return;
+    this.sendToOpponent(makeMsg('clock', this.opts.protocol, { game: this.game, key, left: Math.max(0, Math.round(left)), running }));
   }
 
   /** 今の試合を見ている観戦者の数 */
@@ -525,6 +533,9 @@ export class OnlineSession {
         }
         this.oppHashes.set(m.body.turn, m.body.hash);
         this.compareHash(m.body.turn);
+        return;
+      case 'clock':
+        if (m.body.game === this.game && typeof m.body.key === 'string' && Number.isFinite(m.body.left)) this.onClock({ key: m.body.key, left: m.body.left, running: !!m.body.running });
         return;
       case 'stamp':
         this.onStamp(m.body.id);

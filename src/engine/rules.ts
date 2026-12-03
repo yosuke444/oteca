@@ -14,6 +14,8 @@ export const DEFAULT_RULES: RuleSet = {
   swapCooldownTurns: 1,
   firstPlayerFirstTurnNoAttack: true,
   swapsPerTurn: 1,
+  turnSeconds: 30,
+  countdownMarks: [15, 10, 5, 4, 3, 2, 1],
 };
 
 /**

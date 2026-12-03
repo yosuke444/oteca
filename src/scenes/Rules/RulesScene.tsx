@@ -125,7 +125,7 @@ function buildPages(tr: Dict, lang: Lang): Page[] {
     },
     {
       title: P.p3.title,
-      body: <Paragraphs lines={P.p3.body(R.benchPlacePerTurn, R.benchMax, R.swapCooldownTurns, R.drawEveryNTurns, R.swapsPerTurn)} />,
+      body: <Paragraphs lines={[...P.p3.body(R.benchPlacePerTurn, R.benchMax, R.swapCooldownTurns, R.drawEveryNTurns, R.swapsPerTurn), P.p3.timeLimit(R.turnSeconds)]} />,
       art: (
         <div className="rules-art rules-art--turn">
           <div className="rules-slot">{tr.battle.slotBench}</div>

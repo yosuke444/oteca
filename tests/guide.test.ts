@@ -8,6 +8,7 @@ import { DAILY } from '../src/daily/daily';
 import { STORY } from '../src/story/story';
 import { ROOM_MAX } from '../src/net/session';
 import { RATING } from '../src/config/rating';
+import { DEFAULT_RULES } from '../src/engine/rules';
 
 /** このモードの せつめい（SPEC §7 共通・§16-2o。UPDATE_v2_1 §5） */
 
@@ -17,7 +18,7 @@ const wordsOf = (d: typeof hira): GuideWords => ({ levels: d.cpu.level, levelNot
 describe('O01 説明の数はデータの値、行とページの数', () => {
   it('説明に入る数が、各データの値と一致する', () => {
     expect(n.cpu.levels.map((l) => l.coins)).toEqual([ECONOMY.cpuWinReward.weak, ECONOMY.cpuWinReward.normal, ECONOMY.cpuWinReward.strong, ECONOMY.cpuWinReward.strongest]);
-    expect(n.online).toEqual({ friend: ECONOMY.onlineReward.friend, rate: ECONOMY.onlineReward.rate, dailyLimit: ECONOMY.dailyRewardLimit, minTurns: ECONOMY.minTurnsEach, rateStart: RATING.initial, roomMax: ROOM_MAX });
+    expect(n.online).toEqual({ friend: ECONOMY.onlineReward.friend, rate: ECONOMY.onlineReward.rate, dailyLimit: ECONOMY.dailyRewardLimit, minTurns: ECONOMY.minTurnsEach, rateStart: RATING.initial, roomMax: ROOM_MAX, turnSeconds: DEFAULT_RULES.turnSeconds, marks: '15・10・5〜1' });
     expect(n.gacha.offers).toEqual(DRAW.offers.map((o) => ({ bags: o.bags, price: o.price, guarantee: o.lastBagSuper })));
     // v2.2：スーパー 5%・光る 80%・10まいの確定（v2.7）
     expect(n.gacha.superRate).toBe('5');

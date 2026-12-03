@@ -32,6 +32,19 @@ export type GuideWords = {
   missions: string[];
 };
 
+/** 数字を出す時刻の書き方（例 15・10・5〜1。続いている所は〜でまとめる） */
+function marksText(marks: readonly number[]): string {
+  const xs = [...marks].sort((a, b) => b - a);
+  const out: string[] = [];
+  for (let i = 0; i < xs.length; ) {
+    let j = i;
+    while (j + 1 < xs.length && xs[j + 1] === xs[j] - 1) j++;
+    out.push(j - i >= 2 ? `${xs[i]}〜${xs[j]}` : xs.slice(i, j + 1).join('・'));
+    i = j + 1;
+  }
+  return out.join('・');
+}
+
 export function guideNumbers() {
   const offers = DRAW.offers;
   return {
@@ -42,6 +55,9 @@ export function guideNumbers() {
       minTurns: ECONOMY.minTurnsEach,
       rateStart: RATING.initial,
       roomMax: ROOM_MAX,
+      /** 操作の制限時間（企画者の指示）と、数字を出す時刻（15・10・5〜1） */
+      turnSeconds: DEFAULT_RULES.turnSeconds,
+      marks: marksText(DEFAULT_RULES.countdownMarks),
     },
     cpu: {
       levels: CPU_LEVELS.map((l: CpuLevel) => ({ level: l, coins: ECONOMY.cpuWinReward[l] })),

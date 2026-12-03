@@ -24,6 +24,8 @@ type Events = {
   start: GameStart;
   connection: Connection;
   stamp: number;
+  /** 相手の制限時間の残り（企画者の指示） */
+  clock: { key: string; left: number; running: boolean };
   oppRematch: void;
   desync: number;
   waitingTick: number;
@@ -103,6 +105,7 @@ export class OnlineLink {
     };
     s.onConnection = (c) => this.emit('connection', c);
     s.onStamp = (id) => this.emit('stamp', id);
+    s.onClock = (c) => this.emit('clock', c);
     s.onOpponentRematch = () => {
       this.oppRematch = true;
       this.emit('oppRematch', undefined);

@@ -48,6 +48,8 @@ import { useT } from '../../i18n/useT';
 import { type TutorialDriver, tutorialThink } from '../../tutorial/driver';
 import { think as defaultThink } from '../../cpu/thinker';
 import { GuideOverlay } from '../Tutorial/GuideOverlay';
+import { useTurnTimer } from './useTurnTimer';
+import { TurnCountdown } from './TurnCountdown';
 
 /** チュートリアル（UPDATE_v2 §6T）：案内の台本と、決着した時の行き先 */
 export type BattleGuide = {
@@ -577,6 +579,9 @@ export function BattleScene({ setup: setupProp, guide }: { setup?: BattleSetup; 
     [say],
   );
 
+  // 操作の制限時間（企画者の指示。フレンド対戦・レート対戦だけ）：時間切れの操作は この端末の人の番の時だけ、この端末が出す
+  const countdown = useTurnTimer(setup, matchRef, matchId, busy, submit);
+
   /** 確認が必要なら出してから送る（SPEC §4-7、§8-2） */
   const perform = useCallback(
     (a: Action) => {
@@ -792,6 +797,7 @@ export function BattleScene({ setup: setupProp, guide }: { setup?: BattleSetup; 
 
   return (
     <div className="battle" ref={rootRef}>
+      <TurnCountdown mark={countdown} />
       <BattleBoard
         view={view}
         me={me}
