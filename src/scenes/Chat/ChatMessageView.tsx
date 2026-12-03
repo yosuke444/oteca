@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { tokenizeChat } from '../../chat/chatText';
-import { useT } from '../../i18n/useT';
+import { useLang, useT } from '../../i18n/useT';
+import { kanaOf, useKanaVersion } from '../../chat/kanaClient';
 import { type ChatFile, type ChatMessage, chatFileUrl } from '../../online/chatApi';
 import { formatUserId } from '../../save/userId';
 
@@ -14,6 +15,10 @@ import { formatUserId } from '../../save/userId';
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function ChatText({ text, myId }: { text: string; myId: string }) {
+  // にほんごモード（ひらがな）：ただの文の部分だけ、漢字を ひらがなに直して見せる（URL・@c・@ID・名前は そのまま。表示だけ）
+  const hira = useLang() === 'hira';
+  useKanaVersion(hira);
+  const shown = (s: string) => (hira ? kanaOf(s) : s);
   return (
     <>
       {tokenizeChat(text).map((t, i) => {
@@ -34,7 +39,7 @@ export function ChatText({ text, myId }: { text: string; myId: string }) {
               {t.s}
             </span>
           );
-        return <span key={i}>{t.s}</span>;
+        return <span key={i}>{shown(t.s)}</span>;
       })}
     </>
   );

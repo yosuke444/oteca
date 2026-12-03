@@ -849,3 +849,10 @@
 - [x] テスト：tests/chat.nobuttons.test.ts（① 管理者の時だけ「けす」・消したものの表示）・chat.bus（chat-del）・npm run test:worker（②③④⑤）・scripts/chat-e2e.mjs（O＋T でパスワード → 「けす」→ ほかのタブにリアルタイム・返信欄は残る・かんりログ・再読み込みで管理者でなくなる。スクショ 6_admin・7_admin_thread・8_admin_confirm・9_deleted・10_deleted_thread）
 - [x] 確かめ：npm test 743・npm run test:worker 190・scripts/chat-e2e.mjs 問題なし・npm run build・npm run test:slow 44
 - [x] 直した所：チャットを開いた時、セーブは登録済みなのにサーバーに自分の行が無い（401）と「サーバーに つながりません」になっていた → ランキングと同じに、同じユーザーID と token で登録し直してから もう1回読む（rankingApi の registerAgain を使う）。npm test 743・test:slow 44
+
+## チャット：にほんごモードで漢字を ひらがなに（企画者の指示。2026-12-03）
+
+- [x] src/chat/kana.ts（読みの付け方：漢字の所だけ読みに。カタカナ・英字・数字・記号は語の中でも そのまま）・src/chat/kanaWorker.ts（Web Worker：辞書を読み、Cache Storage に保存、組み立てて区切る）・src/chat/kanaClient.ts（にほんごモードでチャットを開いた時だけ startKana。直した文を覚える。読み終わるまでは送られたままの文）。ChatText の「ただの文」だけを直す（URL・@c・@ID・名前は そのまま）。表示だけ（サーバーの文・NG ワードの確かめは送られたまま）
+- [x] 道具：kuromoji 0.1.2（Apache-2.0）＋ mecab-ipadic-2.7.0-20070801（NAIST のライセンス）。辞書は node_modules/kuromoji/dict を vite.config.ts の kanaDict で /dict/kuromoji/ に出す（git に入れない。ビルドで dist に写す。NOTICE.md・LICENSE もいっしょ）。kuromoji の読みこみ部分（path・XHR を使う）は使わず、組み立ての部品（Tokenizer・DynamicDictionaries）だけを使う
+- [x] テスト：tests/chat.kana.test.ts（①②③）・scripts/chat-kana-e2e.mjs（①②③④⑤・日本語モード／チャットを開かない人は辞書を読まない・大きさと速さ・スクショ chat_kana_*）・読みの一覧 scripts/kana-check.mjs → docs/chat-kana-yomi.md（52文のうち まちがい10）
+- [x] 確かめ：npm test 748・npm run build（kuromoji は Web Worker の中だけ 28KB・辞書 dist/dict/kuromoji 18MB）・npm run test:slow 44（1回目は画面のはみ出しの確かめが開発サーバーの起動待ちで時間切れ。残っていた開発サーバーを止めて、もう1回全部動かして通過）・scripts/chat-kana-e2e.mjs 問題なし

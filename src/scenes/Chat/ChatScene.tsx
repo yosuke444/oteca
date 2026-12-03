@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CHAT } from '../../chat/chatConfig';
 import { onChatEvent, setChatOpen } from '../../chat/chatBus';
-import { useT } from '../../i18n/useT';
+import { useLang, useT } from '../../i18n/useT';
+import { startKana } from '../../chat/kanaClient';
 import { type ChatMe, type ChatMessage, type Ident, chatAdminDelete, chatGood, chatList, chatSeen } from '../../online/chatApi';
 import { ensureIdentity, registerAgain } from '../../online/rankingApi';
 import { useNav } from '../../router';
@@ -68,6 +69,12 @@ export function ChatScene() {
     window.setTimeout(() => setToast((t) => (t === s ? null : t)), 3500);
   };
   const errText = (e: string) => tr.chat.errors[(e in tr.chat.errors ? e : 'server') as ChatErrorKey];
+
+  // にほんごモード（ひらがな）：漢字を ひらがなに直す辞書を読みはじめる（初めての時だけ。読み終わるまでは送られたままの文）
+  const lang = useLang();
+  useEffect(() => {
+    if (lang === 'hira') startKana();
+  }, [lang]);
 
   // ---------------------------------------------------------------- 開く
   useEffect(() => {

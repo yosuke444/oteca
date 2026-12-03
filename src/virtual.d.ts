@@ -16,3 +16,20 @@ declare module 'virtual:image-files' {
   const files: string[];
   export default files;
 }
+
+/** kuromoji.js の中身（チャットの「漢字 → ひらがな」。src/chat/kanaWorker.ts）。辞書の読みこみは自分で行うので、組み立ての部品だけを使う */
+declare module 'kuromoji/src/dict/DynamicDictionaries.js' {
+  export default class DynamicDictionaries {
+    loadTrie(base: Int32Array, check: Int32Array): this;
+    loadTokenInfoDictionaries(tokenInfo: Uint8Array, pos: Uint8Array, targetMap: Uint8Array): this;
+    loadConnectionCosts(cc: Int16Array): this;
+    loadUnknownDictionaries(unk: Uint8Array, unkPos: Uint8Array, unkMap: Uint8Array, catMap: Uint8Array, compat: Uint32Array, invoke: Uint8Array): this;
+  }
+}
+declare module 'kuromoji/src/Tokenizer.js' {
+  import type DynamicDictionaries from 'kuromoji/src/dict/DynamicDictionaries.js';
+  export default class Tokenizer {
+    constructor(dic: DynamicDictionaries);
+    tokenize(text: string): { surface_form: string; reading?: string }[];
+  }
+}

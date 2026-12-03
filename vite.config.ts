@@ -76,6 +76,36 @@ function battleBgm(): Plugin {
 }
 
 /**
+ * チャットの「漢字 → ひらがな」（企画者の指示）の辞書：kuromoji.js の IPADIC（node_modules/kuromoji/dict。git には入れない）を
+ * /dict/kuromoji/ に出す。開発サーバーはそのまま返し、公開用ビルドは dist/dict/kuromoji/ に写す（ライセンスの NOTICE.md・LICENSE もいっしょに）。
+ * 読みこむのは、にほんごモードの人が初めてチャットを開いた時だけ（src/chat/kanaWorker.ts）
+ */
+function kanaDict(): Plugin {
+  const dir = resolve(import.meta.dirname, 'node_modules/kuromoji/dict');
+  const extra: [string, string][] = [
+    ['NOTICE.md', resolve(import.meta.dirname, 'node_modules/kuromoji/NOTICE.md')],
+    ['LICENSE-2.0.txt', resolve(import.meta.dirname, 'node_modules/kuromoji/LICENSE-2.0.txt')],
+  ];
+  const files = () => (existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.dat.gz')) : []);
+  return {
+    name: 'oteca-kana-dict',
+    configureServer(server) {
+      server.middlewares.use('/dict/kuromoji/', (req, res, next) => {
+        const name = decodeURIComponent((req.url ?? '').split('?')[0].replace(/^\//, ''));
+        const src = files().includes(name) ? resolve(dir, name) : extra.find(([n]) => n === name)?.[1];
+        if (!src) return next();
+        res.setHeader('content-type', name.endsWith('.gz') ? 'application/octet-stream' : 'text/plain; charset=utf-8');
+        res.end(readFileSync(src));
+      });
+    },
+    generateBundle() {
+      for (const n of files()) this.emitFile({ type: 'asset', fileName: `dict/kuromoji/${n}`, source: readFileSync(resolve(dir, n)) });
+      for (const [n, src] of extra) this.emitFile({ type: 'asset', fileName: `dict/kuromoji/${n}`, source: readFileSync(src) });
+    },
+  };
+}
+
+/**
  * 版の番号（v2.7。SPEC §12-7）：ビルドID（git のコミットの短いハッシュ。GitHub Actions では GITHUB_SHA）と、通信のプロトコル版数。
  * - ゲームの中には __OTECA_BUILD__ として埋め込む（src/config/version.ts の buildId）
  * - 公開用ビルドでは dist/version.json（{ build, protocol }）を一緒に出す。古いページの人は、これを見て更新に気づく
@@ -135,7 +165,7 @@ export default defineConfig(({ command, isPreview }) => ({
   // 公開パス：GitHub Pages（https://<ユーザー名>.github.io/oteca/）用に、公開用ビルドと npm run preview は /oteca/。開発中は /
   // （preview は command が 'serve' になるので isPreview も見る。見ないと /oteca/ の中身が 404 になる）
   base: command === 'build' || isPreview ? '/oteca/' : '/',
-  plugins: [react(), battleBgm(), devRelay(), buildInfo(command)],
+  plugins: [react(), battleBgm(), devRelay(), buildInfo(command), kanaDict()],
   test: {
     // テストは3つに分ける（CLAUDE.md・UPDATE_v2 §14）
     // - npm test：軽いテスト（tests/**/*.test.ts。1分以内）。作業中はこれ
