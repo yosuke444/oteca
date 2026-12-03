@@ -97,7 +97,7 @@ export function markProvisional(draft: Pick<SaveData, 'ranking'>, now = Date.now
 }
 
 /** ランキングの一覧の1行（サーバーの写し） */
-export type RankingRow = { rank: number; key: string; name: string; rate: number; wins: number; losses: number };
+export type RankingRow = { rank: number; key: string; name: string; rate: number; wins: number; losses: number; /** トロフィあげの数（Worker が渡した記録から数える。企画者の指示） */ trophies?: number };
 
 /** GET /ranking の答え */
 /**

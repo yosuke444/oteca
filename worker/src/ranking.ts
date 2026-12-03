@@ -1,6 +1,6 @@
 import { safeName } from '../../src/online/names';
 import { RANKING } from '../../src/config/rating';
-import { HIDE_AFTER_MS, type Player, runBatch } from './logic/batch';
+import { type Player, runBatch } from './logic/batch';
 import type { ResultRow } from './logic/results';
 import { randomHex, sha256Hex } from './util';
 
@@ -85,9 +85,16 @@ export type Pending = { id: string; matchIds: string[] };
  * 上位100人の写しを作る（禁止語・消された名前は ''。画面が「ななし」と出す。「ランキングに のる」がオフの人は順位が無いので入らない。v2.2）
  * @param updatedAt 更新の時刻（null は前の写しの時刻のまま。名前を消した時）
  */
-export async function writeSnapshot(c: Db, updatedAt: number | null): Promise<number> {
-  const rows = await c.all<PlayerRow>(`SELECT * FROM players WHERE rank IS NOT NULL ORDER BY rank, id LIMIT ${TOP_N}`);
-  const top = await Promise.all(
+/**
+ * 一覧の行（順位の順）。trophies：トロフィあげの数（Worker が渡した記録＝trophies の表から数える。端末から来た数は使わない。企画者の指示）
+ */
+export async function rankRows(c: Db, offset: number, limit: number) {
+  const rows = await c.all<PlayerRow & { trophies: number }>(
+    `SELECT p.*, (SELECT COUNT(*) FROM trophies t WHERE t.user_id = p.id) AS trophies FROM players p WHERE p.rank IS NOT NULL ORDER BY p.rank, p.id LIMIT ? OFFSET ?`,
+    limit,
+    offset,
+  );
+  return Promise.all(
     rows.map(async (r) => ({
       rank: r.rank,
       // 自分の行を見分けるための印（ユーザーID そのものは出さない）
@@ -96,8 +103,13 @@ export async function writeSnapshot(c: Db, updatedAt: number | null): Promise<nu
       rate: r.rate,
       wins: r.wins,
       losses: r.losses,
+      trophies: Number(r.trophies) || 0,
     })),
   );
+}
+
+export async function writeSnapshot(c: Db, updatedAt: number | null): Promise<number> {
+  const top = await rankRows(c, 0, TOP_N);
   let at = updatedAt;
   if (at === null) {
     const prev = (await c.all<{ value: string }>(`SELECT value FROM meta WHERE key = 'ranking'`))[0];
@@ -110,7 +122,7 @@ export async function writeSnapshot(c: Db, updatedAt: number | null): Promise<nu
 /**
  * まとめ処理（毎日 日本時間 4:00 と 16:00。UPDATE_v2 §10）：前回の まとめ処理より後に記録した
  * 受付係の結果を時刻順に読む → レートを計算（同じ2人の試合もすべて数える。v2.7）→ プレイヤー表を1人1行で更新 →
- * 全員の順位（7日以上遊んでいない人は外す）→ 上位100人の写し → 処理した結果を消す
+ * 全員の順位（レート対戦を1回以上した人。のらない人・停止中の人は外す）→ 上位100人の写し → 処理した結果を消す
  */
 /**
  * @param chunk 1回で計算する試合の数（v2.7。多い時は古い方から。残りは remaining で返す。前の回の続きの片づけには使わない）
@@ -187,22 +199,63 @@ export async function runBatchJob(c: Db, lobby: LobbyStore, now: number, chunk =
   return { ok: true, results: all.length, counted, skipped: skipped + (all.length - results.length), changed, top, remaining };
 }
 
-/** 全員の順位：7日以上遊んでいない人は外す（データは残す）。変わった人の行だけ書く */
+/** 全員の順位：レート対戦を1回以上した人（遊んでいない期間では外さない。企画者の指示）。変わった人の行だけ書く */
 export async function rerank(c: Db, now: number): Promise<void> {
   await c.batch(rerankStmts(now));
 }
 
 function rerankStmts(now: number): { q: string; binds: unknown[] }[] {
-  const cutoff = now - HIDE_AFTER_MS;
   /** 停止中の人（v2.0-J。ランキングに載せない） */
   const suspended = `SELECT user_id FROM suspensions WHERE until = 0 OR until > ?`;
   // 「ランキングに のる」がオフの人（opt_in = 0。v2.2）も載せない（順位も付けない。レートは計算している）
   return [
-    { q: `UPDATE players SET rank = NULL WHERE rank IS NOT NULL AND (last_played <= ? OR opt_in = 0 OR id IN (${suspended}))`, binds: [cutoff, now] },
+    { q: `UPDATE players SET rank = NULL WHERE rank IS NOT NULL AND (last_played = 0 OR opt_in = 0 OR id IN (${suspended}))`, binds: [now] },
     {
-      q: `UPDATE players SET rank = t.r FROM (SELECT id, RANK() OVER (ORDER BY rate DESC) AS r FROM players WHERE last_played > ? AND opt_in = 1 AND id NOT IN (${suspended})) AS t
+      q: `UPDATE players SET rank = t.r FROM (SELECT id, RANK() OVER (ORDER BY rate DESC) AS r FROM players WHERE last_played > 0 AND opt_in = 1 AND id NOT IN (${suspended})) AS t
      WHERE players.id = t.id AND (players.rank IS NULL OR players.rank != t.r)`,
-      binds: [cutoff, now],
+      binds: [now],
     },
   ];
+}
+
+/**
+ * 確かめ用（手元だけ。/admin/rank-test）：ランキングに人を入れて、順位と写しを作り直す。
+ * n 人（名前は names を順に。足りなければ「プレイヤーN」）。lastPlayed は days 日前（7日より前でも載る）。
+ * trophies[i]：その人に渡すトロフィあげの数。optOut・suspend：のらない人・停止中の人の番号
+ */
+export async function seedRanking(c: Db, b: Record<string, unknown>, now: number): Promise<{ ids: string[] }> {
+  const n = Math.min(2000, Math.max(0, Number(b.n) || 0));
+  const names = Array.isArray(b.names) ? (b.names as unknown[]).map(String) : [];
+  const trophies = Array.isArray(b.trophies) ? (b.trophies as unknown[]).map((x) => Number(x) || 0) : [];
+  const optOut = new Set(Array.isArray(b.optOut) ? (b.optOut as unknown[]).map(Number) : []);
+  const suspend = new Set(Array.isArray(b.suspend) ? (b.suspend as unknown[]).map(Number) : []);
+  const days = Number(b.days) || 30;
+  const base = Number(b.base) || 700000000000000;
+  const ids: string[] = [];
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const id = String(base + i);
+    ids.push(id);
+    rows.push({ id, name: names[i] ?? `プレイヤー${i}`, rate: 1500 - i * 3, opt: optOut.has(i) ? 0 : 1 });
+  }
+  if (rows.length)
+    await c.run(
+      `INSERT INTO players (id, token_hash, name, rate, wins, losses, best, last_played, created, opt_in)
+       SELECT json_extract(value, '$.id'), '', json_extract(value, '$.name'), json_extract(value, '$.rate'), 3, 2, json_extract(value, '$.rate'), ?, ?, json_extract(value, '$.opt') FROM json_each(?) WHERE true
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, rate = excluded.rate, last_played = excluded.last_played, opt_in = excluded.opt_in`,
+      now - days * 86_400_000,
+      now,
+      JSON.stringify(rows),
+    );
+  let number = Number(b.trophyStart) || 900000;
+  const tro: { n: number; id: string }[] = [];
+  trophies.forEach((k, i) => {
+    for (let j = 0; j < k && i < ids.length; j++) tro.push({ n: number++, id: ids[i] });
+  });
+  if (tro.length) await c.run(`INSERT INTO trophies (number, user_id, created) SELECT json_extract(value, '$.n'), json_extract(value, '$.id'), ? FROM json_each(?) WHERE true ON CONFLICT DO NOTHING`, now, JSON.stringify(tro));
+  const sus = [...suspend].filter((i) => i < ids.length).map((i) => ids[i]);
+  if (sus.length) await c.run(`INSERT INTO suspensions (user_id, until, reason, created) SELECT value, 0, '', ? FROM json_each(?) WHERE true ON CONFLICT(user_id) DO UPDATE SET until = 0`, now, JSON.stringify(sus));
+  await rerank(c, now);
+  await writeSnapshot(c, null);
+  return { ids };
 }

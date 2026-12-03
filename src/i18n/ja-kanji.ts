@@ -773,7 +773,8 @@ export const kanji: Dict = {
     daily: (hours) => `毎日${hours.map((h) => `${h}時`).join('と')}に更新`,
     next: (s) => `次の更新まで ${s}`,
     updating: '更新中…',
-    hidden: '7日以上レート対戦をしていない人は載らないよ',
+    trophyTimes: (n) => `×${n}`,
+    hidden: 'レート対戦をした人はみんな載るよ',
     myRank: (n) => `あなたは ${n}位`,
     notYet: 'まだ載っていないよ。レート対戦をすると次の更新で載るよ',
     optedOut: 'ランキングに載らない設定だよ',
@@ -1090,8 +1091,7 @@ export const kanji: Dict = {
           {
             title: 'ランキングに載る',
             lines: [
-              `上から${n.ranking.top}人が載るよ`,
-              `${n.ranking.hideDays}日以上レート対戦をしないと載らないよ（また遊べば戻るよ）`,
+              'レート対戦を1回以上した人は、みんな載るよ（下にスクロールすると続きが見られるよ）',
               '「設定」の「ランキングに載る」をオフにすると、載らないよ',
             ],
           },

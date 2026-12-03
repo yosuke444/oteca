@@ -3,10 +3,10 @@ import { MATCH_LOG_DAILY_MAX, cleanMatchLog, rangeSince } from './logic/matchLog
 import { jstDay } from './logic/batch';
 import { rankingTiming } from './logic/schedule';
 import { isVisible } from './logic/batch';
-import { Db, type PlayerRow, rerank, writeSnapshot } from './ranking';
+import { Db, type PlayerRow, rankRows, rerank, seedRanking, writeSnapshot } from './ranking';
 import { sameText, sha256Hex } from './util';
 import { isUserId } from '../../src/save/userId';
-import { RATING } from '../../src/config/rating';
+import { RANKING, RATING } from '../../src/config/rating';
 import { chatAdminDelete, chatCleanup, chatRoute, chatTestOp } from './chat';
 import { pushRoute } from './push';
 import { ADMIN_MENU_PATHS, ackMailbox, adminLog, adminLogin, adminRoute, checkAdmin, mailbox, suspendedUntil } from './admin';
@@ -261,6 +261,13 @@ async function route(req: Request, c: Ctx): Promise<Response> {
     return json({ ok: true });
   }
 
+  // ランキングの続き（企画者の指示：全員を出す。上位100人の写しの下は、スクロールした時に50人ずつ読む）
+  if (p === '/ranking/page' && req.method === 'GET') {
+    const offset = Math.max(0, Math.min(1_000_000, Number(url.searchParams.get('offset')) || 0));
+    const rows = await rankRows(c, offset, RANKING.page + 1);
+    return json({ rows: rows.slice(0, RANKING.page), more: rows.length > RANKING.page }, 200, { 'cache-control': 'no-store' });
+  }
+
   if ((p === '/ranking' || p === '/me') && req.method === 'GET') {
     const userId = url.searchParams.get('userId');
     const token = url.searchParams.get('token');
@@ -328,9 +335,16 @@ async function route(req: Request, c: Ctx): Promise<Response> {
         } catch (e) {
           console.error(e);
         }
+      // ランキングのトロフィのマーク（企画者の指示）：トロフィあげを渡したら、一覧の写しを作り直して すぐ出す
+      if (p !== '/admin/gift') await writeSnapshot(c, null);
     }
     if (done) return done;
     switch (p) {
+      case '/admin/rank-test': {
+        // 確かめ用（手元で METRICS=1 の時と、管理キーの時だけ）：ランキングに たくさんの人を入れる
+        if (c.env.METRICS !== '1' || !req.headers.get('x-admin-key')) return json({ error: 'not found' }, 404);
+        return json(await seedRanking(c, b, now));
+      }
       case '/admin/chat-delete':
         // チャットのメッセージ・返信を消す（管理の合言葉か管理キーを確かめた後だけ。企画者の指示）
         return chatAdminDelete(c, b.id, (target, detail) => adminLog(c, now, 'chat-delete', target, detail));

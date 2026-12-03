@@ -3,7 +3,7 @@ import { nextBatchAt } from './batchTime';
 import { newUserId } from '../save/userId';
 import { sha256, toHex } from '../net/sha256';
 import type { SaveData } from '../save/saveData';
-import { type RankingData, type ServerMe, type UnsentReport, applyServerRate, decodeUnsent, removeReport } from './ranking';
+import { type RankingData, type ServerMe, type UnsentReport, applyServerRate, decodeUnsent, removeReport , type RankingRow } from './ranking';
 
 /**
  * ランキングのサーバー（oteca-api）との やりとり（v2.0-I。SPEC §11-9）。
@@ -270,6 +270,14 @@ export async function fetchRanking(save: SaveData): Promise<RankingCache | null>
   const c: RankingCache = { ...body, playerId: save.userId, savedAt: Date.now() };
   writeRankingCache(c);
   return c;
+}
+
+/** ランキングの続き（企画者の指示：全員を出す。上位100人の写しの下を50人ずつ）。つながらない時は null */
+export async function fetchRankingPage(offset: number): Promise<{ rows: RankingRow[]; more: boolean } | null> {
+  const res = await call(`/ranking/page?offset=${offset}`, { cache: 'no-store' });
+  if (!res?.ok) return null;
+  const body = (await res.json().catch(() => null)) as { rows?: RankingRow[]; more?: boolean } | null;
+  return body && Array.isArray(body.rows) ? { rows: body.rows, more: !!body.more } : null;
 }
 
 /** 自分の行の印（サーバーと同じ：ユーザーID の SHA-256 の先頭12文字） */

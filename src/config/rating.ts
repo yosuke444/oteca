@@ -23,8 +23,8 @@ export const RANKING = {
   singleReportMinutes: 10,
   /** 予備の待合所の試合を、1人が1日に数えられる数 */
   fallbackDailyLimit: 10,
-  /** これだけの日数レートが変わっていない人は、表示から外す */
-  hideAfterDays: 7,
-  /** 一覧に載せる人数 */
+  /** 一覧の写し（最初に読む人数）。それより下は、スクロールした時に続きを読む（企画者の指示。全員を出す） */
   top: 100,
+  /** 続きを1回に読む人数 */
+  page: 50,
 } as const;

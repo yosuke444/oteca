@@ -3,7 +3,8 @@ import { RANKING } from '../../config/rating';
 import { useT } from '../../i18n/useT';
 import { safeName } from '../../online/names';
 import { UPDATING_POLL_MS, applyServerRate, cacheFresh, countdown, rankingClock, type RankingRow } from '../../online/ranking';
-import { type RankingCache, fetchRanking, myRowKey, nextBatchAfter, readRankingCache } from '../../online/rankingApi';
+import { type RankingCache, fetchRanking, fetchRankingPage, myRowKey, nextBatchAfter, readRankingCache } from '../../online/rankingApi';
+import { TrophyDoodle } from '../../ui/card/CardArt';
 import { useNav } from '../../router';
 import { useSave } from '../../state/SaveContext';
 import { RateValue } from '../../ui/common/RateValue';
@@ -16,7 +17,8 @@ type View = { kind: 'loading' } | { kind: 'ok'; data: RankingCache; stale: boole
 
 /**
  * S19 ランキング（v2.0-I。UPDATE_v2 §10・SPEC §7 S19）
- * 上位100人と自分の順位。毎日 4:00 と 16:00 に更新。一覧は次の更新まで端末に保存しておき、サーバーに聞かない
+ * レート対戦を1回以上した全員と自分の順位。毎日 4:00 と 16:00 に更新。上位100人は次の更新まで端末に保存しておき、サーバーに聞かない。
+ * その下は、スクロールした時に50人ずつ読む（企画者の指示。人数が増えても重くならない）
  */
 export function RankingScene() {
   const { go } = useNav();
@@ -31,6 +33,10 @@ export function RankingScene() {
   const saveRef = useRef(save);
   saveRef.current = save;
   const alive = useRef(true);
+  // 100位より下（スクロールした時に読む）
+  const [extra, setExtra] = useState<RankingRow[]>([]);
+  const [more, setMore] = useState(true);
+  const loadingMore = useRef(false);
 
   const load = () => {
     void fetchRanking(saveRef.current).then((data) => {
@@ -74,6 +80,24 @@ export function RankingScene() {
   const data = view.kind === 'ok' ? view.data : null;
   const me = data?.me ?? null;
   const myRank = me && me.visible && me.rank ? me.rank : null;
+  const rows = data ? [...data.top, ...extra] : [];
+  const loadMore = () => {
+    if (!data || loadingMore.current || !more || data.top.length < RANKING.top) return;
+    loadingMore.current = true;
+    void fetchRankingPage(rows.length).then((r) => {
+      loadingMore.current = false;
+      if (!alive.current || !r) return;
+      setExtra((x) => {
+        const have = new Set([...data.top, ...x].map((v) => `${v.rank}-${v.key}`));
+        return [...x, ...r.rows.filter((v) => !have.has(`${v.rank}-${v.key}`))];
+      });
+      setMore(r.more);
+    });
+  };
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) loadMore();
+  };
   const timeText = (ms: number) => {
     const d = new Date(ms);
     return tr.ranking.time(d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes());
@@ -100,11 +124,11 @@ export function RankingScene() {
             <span role="columnheader">{tr.ranking.colRate}</span>
             <span role="columnheader">{tr.ranking.colRecord}</span>
           </div>
-          <div className="ranking-table__body" data-testid="ranking-rows">
+          <div className="ranking-table__body" data-testid="ranking-rows" onScroll={onScroll}>
             {view.kind === 'loading' && <p className="ranking-table__msg pencil">{tr.ranking.loading}</p>}
             {view.kind === 'offline' && <p className="ranking-table__msg red-pen">{tr.ranking.offline}</p>}
             {data && data.top.length === 0 && <p className="ranking-table__msg pencil">{tr.ranking.empty}</p>}
-            {data?.top.map((row) => (
+            {rows.map((row) => (
               <Row key={`${row.rank}-${row.key}`} row={row} mine={!!myKey && row.key === myKey} name={showName(row.name)} />
             ))}
           </div>
@@ -155,7 +179,14 @@ function Row({ row, mine, name }: { row: RankingRow; mine: boolean; name: string
         {tr.ranking.rank(row.rank)}
       </span>
       <span className="ranking-table__name" role="cell">
-        {name}
+        <span className="ranking-table__name-text">{name}</span>
+        {/* トロフィあげ（企画者の指示）：レート対戦の対戦前と同じマーク。2つ以上は ×数 */}
+        {(row.trophies ?? 0) > 0 && (
+          <span className="ranking-trophy" aria-label={tr.battle.trophyCount(row.trophies ?? 0)} data-testid="ranking-trophy" data-count={row.trophies}>
+            <TrophyDoodle className="ranking-trophy__icon" />
+            {(row.trophies ?? 0) >= 2 && <span className="ranking-trophy__count num">{tr.ranking.trophyTimes(row.trophies ?? 0)}</span>}
+          </span>
+        )}
       </span>
       <span className="ranking-table__rate num" role="cell">
         {row.rate}

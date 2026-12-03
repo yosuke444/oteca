@@ -98,9 +98,33 @@
   font-size: 26px;
 }
 .ranking-table__name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+.ranking-table__name-text {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+/* トロフィあげ（企画者の指示）：名前の横。名前が長い時は名前の方を「…」にして、マークは はみ出さない */
+.ranking-trophy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.ranking-trophy .ranking-trophy__icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+.ranking-trophy__count {
+  font-size: 18px;
+  color: var(--pen-red);
 }
 .ranking-table__rate {
   font-size: 28px;

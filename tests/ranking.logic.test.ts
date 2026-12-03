@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canPair, cleanJoin, pickPairs, waitingCounts, type Waiter } from '../worker/src/logic/queue';
 import { acceptReport, cleanReport, decide, MATCH_EXPIRE_MS, SINGLE_REPORT_MS, type MatchInfo, type Report } from '../worker/src/logic/results';
-import { HIDE_AFTER_MS, isVisible, jstDay, lastBatchAt, nextBatchAt, fallbackKey, runBatch, type Player } from '../worker/src/logic/batch';
+import { isVisible, jstDay, lastBatchAt, nextBatchAt, fallbackKey, runBatch, type Player } from '../worker/src/logic/batch';
 import { nextRate } from '../src/online/rateMath';
 import { RANKING, RATING } from '../src/config/rating';
 import { readFileSync } from 'node:fs';
@@ -235,10 +235,11 @@ describe('I03 まとめ処理', () => {
     expect([...out.counts.keys()].every((k) => k.includes(':f:'))).toBe(true);
   });
 
-  it('7日以上遊んでいない人は表示から外す。次に遊べば戻る', () => {
-    const old: Player = { id: A, rate: 300, wins: 3, losses: 0, best: 300, lastPlayed: NOW - HIDE_AFTER_MS };
-    expect(isVisible(old, NOW)).toBe(false);
-    expect(isVisible({ lastPlayed: NOW - HIDE_AFTER_MS + 1 }, NOW)).toBe(true);
+  it('① 遊んでいない期間に関係なく、レート対戦を1回以上した人は表示する（企画者の指示で7日の決まりをやめた）', () => {
+    const old: Player = { id: A, rate: 300, wins: 3, losses: 0, best: 300, lastPlayed: NOW - 365 * 24 * 3600e3 };
+    expect(isVisible(old, NOW)).toBe(true);
+    expect(isVisible({ lastPlayed: NOW - 8 * 24 * 3600e3 }, NOW)).toBe(true);
+    // まだレート対戦をしていない人は出ない
     expect(isVisible({ lastPlayed: 0 }, NOW)).toBe(false);
     const out = runBatch(new Map([[A, old]]), [res(A, B, A, DAY)], NOW);
     const a = out.changed.find((p) => p.id === A)!;

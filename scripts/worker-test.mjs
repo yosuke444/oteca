@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chatChecks } from './chat-worker-checks.mjs';
 import { pushChecks } from './push-worker-checks.mjs';
+import { rankingChecks } from './ranking-worker-checks.mjs';
 import { LOCAL_ADMIN_KEY as ADMIN, ORIGIN, api, connectLobby, newToken, pid, register, sleep, startWorker, until } from './worker-dev.mjs';
 
 const results = [];
@@ -309,7 +310,7 @@ try {
   const lk = await api(B, '/admin/lookup', { method: 'POST', admin: ADMIN, origin: null, body: { name: 'みど' } });
   check('名前でユーザーID を探せる', lk.json?.players?.[0]?.id === P[2].id);
 
-  // 7日の非表示・同じ2人もすべて数える（v2.7）：時刻を指定して結果を入れる
+  // 遊んでいない期間・同じ2人もすべて数える（v2.7）：時刻を指定して結果を入れる
   const now = Date.now();
   const old = pid(200);
   const fresh = pid(201);
@@ -332,22 +333,22 @@ try {
   const pm = await api(B, '/admin/run-batch', { method: 'POST', admin: ADMIN, origin: null });
   check('⑦ 1日2回の更新をまたいでも、同じ2人の試合はすべて数える（2試合 ＋ 3試合）', am.json.counted === 2 && pm.json.counted === 3 && pm.json.skipped === 0, JSON.stringify([am.json, pm.json]));
 
-  // 7日以上レートが変わっていない人は表示から外す（データは残す）。次に遊べば戻る
+  // ① 7日以上遊んでいなくても一覧に出る（企画者の指示で「7日で隠す」をやめた）
   const later = now + 8 * 24 * 3600e3;
   await api(B, '/admin/run-batch', { method: 'POST', admin: ADMIN, origin: null, body: { now: later } });
   const hidden = await api(B, `/ranking?userId=${P[0].id}&token=${P[0].token}`);
   const hk = hidden.json.top.map((r) => r.key);
-  check('7日以上たつと、一覧から外れる', hidden.json.me?.rank === null && ![P[0], P[1], P[2]].some((p) => hk.includes(key(p.id))));
+  check('① 7日以上たっても、一覧に出る（順位も付く）', hidden.json.me?.rank !== null && hidden.json.me?.visible === true && [P[0], P[1], P[2]].every((p) => hk.includes(key(p.id))), JSON.stringify(hidden.json.me));
   // D-E は D だけが報告していた：10分たったので D の申告どおり（D の勝ち）に記録される。
   // D（ひみつ）は「ランキングに のる」がオフなので一覧には出ない（v2.2）。E（きいろ）だけが出る
   const dMe = (await api(B, `/me?userId=${P[3].id}&token=${P[3].token}`)).json?.me;
   const eRow = hidden.json.top.find((r) => r.key === key(P[4].id));
-  check('片方だけの報告は、10分たつと まとめ処理で その人の申告どおりに記録（オフの人は一覧に出ない）', hidden.json.top.length === 1 && dMe?.wins === 1 && dMe?.rank === null && eRow?.losses === 1 && !hidden.json.top.some((r) => r.key === key(P[3].id)), JSON.stringify([hidden.json.top, dMe]));
+  check('片方だけの報告は、10分たつと まとめ処理で その人の申告どおりに記録（オフの人は一覧に出ない）', !!eRow && dMe?.wins === 1 && dMe?.rank === null && eRow?.losses === 1 && !hidden.json.top.some((r) => r.key === key(P[3].id)), JSON.stringify([hidden.json.top, dMe]));
   check('データは残る（レート・勝敗）', hidden.json.me?.rate === aRate && hidden.json.me?.wins === 1);
   await api(B, '/admin/seed', { method: 'POST', admin: ADMIN, origin: null, body: { results: [{ a: P[0].id, b: old, winner: P[0].id, at: later - 1000 }] } });
   await api(B, '/admin/run-batch', { method: 'POST', admin: ADMIN, origin: null, body: { now: later } });
   const back = await api(B, `/ranking?userId=${P[0].id}&token=${P[0].token}`);
-  check('次に遊べば一覧に戻る', back.json.top.length === 3 && back.json.top.some((r) => r.key === key(P[0].id)) && back.json.me?.wins === 2, JSON.stringify(back.json.top));
+  check('遊べば勝ち数が増える（一覧に出たまま）', back.json.top.some((r) => r.key === key(P[0].id)) && back.json.me?.wins === 2, JSON.stringify(back.json.top));
 
   // まとめ処理が遅れている（最後の写しが前の 4:00 より古い）：時間を延ばさず「こうしん ちゅう」（v2.7。前は5分後に聞き直してもらっていた）
   await api(B, '/admin/run-batch', { method: 'POST', admin: ADMIN, origin: null, body: { now: Date.now() - 2 * 24 * 3600e3 } });
@@ -585,6 +586,8 @@ try {
   await chatChecks(B, check);
   // チャットのプッシュ通知（企画者の指示）
   await pushChecks(B, check);
+  // ランキング：全員を出す・トロフィのマーク・続き（企画者の指示）
+  await rankingChecks(B, check, P[0]);
 } catch (e) {
   check('とちゅうでエラー', false, e?.stack ?? String(e));
 } finally {

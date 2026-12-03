@@ -10,14 +10,12 @@ import type { ResultRow } from './results';
  * 1. 試合結果を時刻順に読み、§8-4 の式でレートを計算する（2人とも、試合の前のレートで計算）。
  * 2. 同じ2人の試合も、すべて数える（v2.7 で「同じ2人は1日3試合まで」をやめた）。予備の待合所の試合は1人1日10試合まで
  *    （1日は日本時間 0:00〜24:00。試合の時刻で）。1日2回の まとめ処理をまたいでも数えられるように、その日に数えた数（counts）を受け取り、足した数を返す。
- * 3. 数えた試合のある人は「最後に遊んだ時刻」を、まとめ処理の時刻にする（7日以上たつと表示から外れる）。
+ * 3. 数えた試合のある人は「最後に遊んだ時刻」を、まとめ処理の時刻にする（レート対戦を1回以上した人の印。遊んでいない期間では外さない）。
  * 名前・載せる設定は /register・/profile で D1 に直接書く（ここでは変えない）。
  */
 
 /** 予備の待合所の試合（受付係の知らない試合）を、1人が1日に数えられる数（試合をしなくても報告を合わせれば作れてしまうので） */
 export const FALLBACK_DAILY_LIMIT = RANKING.fallbackDailyLimit;
-/** これだけレートが変わっていない（遊んでいない）人は、ランキングの表示から外す */
-export const HIDE_AFTER_MS = RANKING.hideAfterDays * 24 * 60 * 60 * 1000;
 
 export type Player = {
   id: string;
@@ -112,7 +110,7 @@ export function runBatch(players: ReadonlyMap<string, Player>, results: readonly
   return { changed: [...changed].map((id) => cur.get(id)!), counted, skipped, counts: n };
 }
 
-/** ランキングに表示するか（7日以上遊んでいない人は外す。データは残す） */
-export function isVisible(p: Pick<Player, 'lastPlayed'>, now: number): boolean {
-  return p.lastPlayed > 0 && now - p.lastPlayed < HIDE_AFTER_MS;
+/** ランキングに表示するか：レート対戦を1回以上した人（企画者の指示で「7日間遊んでいない人を隠す」をやめた。now は前と同じ形のため） */
+export function isVisible(p: Pick<Player, 'lastPlayed'>, _now?: number): boolean {
+  return p.lastPlayed > 0;
 }

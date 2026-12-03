@@ -875,3 +875,10 @@
 ## チャットのルールの下に文を足す（企画者の指示。2026-12-04）
 
 - [x] ことば chat.rulesMore（ひらがな・漢字。企画者の文そのまま。自動のひらがな変換は通さない）。ルールの下に少し間を空けて出す。ルールの中だけスクロールする（.chat-rules-scroll）。テスト tests/chat.rules.test.ts（CR02）・scripts/chat-rules-e2e.mjs（最後まで読める・スクショ chat_*_rules_*・*_end）
+
+## ランキング：全員を出す・トロフィのマーク（企画者の指示。2026-12-04）
+
+- [x] Worker：「7日間遊んでいない人を隠す」をやめた（rerank は last_played > 0＝レート対戦を1回以上した人。のらない人・停止中は今までどおり外す。RANKING.hideAfterDays と HIDE_AFTER_MS を外した）。一覧の行にトロフィあげの数（trophies の表から数える。rankRows）。/ranking/page?offset=（上位100人の写しの下を50人ずつ）。トロフィあげを渡したら写しを作り直す。確かめ用 /admin/rank-test（手元だけ）
+- [x] 画面：名前の横にトロフィのマーク（対戦前の画面と同じ TrophyDoodle。2つ以上は ×数。名前が長い時は名前を「…」に）・スクロールで続きを読む・下の文とルール説明の「7日」を直した
+- [x] 確かめ：tests/ranking.logic.test.ts（①）・scripts/ranking-worker-checks.mjs（npm run test:worker。①②③④⑤⑥）・scripts/ranking-e2e.mjs（200人・開く速さ・スクロールで続き・スクショ ranking_*）
+- [x] npm test 768・npm run test:worker 213・npm run build・npm run test:slow 44・scripts/ranking-e2e.mjs 問題なし
