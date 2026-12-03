@@ -2,11 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { CHAT } from '../../chat/chatConfig';
 import { onChatEvent, setChatOpen } from '../../chat/chatBus';
 import { useT } from '../../i18n/useT';
-import { type ChatMe, type ChatMessage, type Ident, chatGood, chatList, chatReport, chatSeen } from '../../online/chatApi';
+import { type ChatMe, type ChatMessage, type Ident, chatGood, chatList, chatSeen } from '../../online/chatApi';
 import { ensureIdentity } from '../../online/rankingApi';
 import { useNav } from '../../router';
 import { useSave } from '../../state/SaveContext';
-import { Dialog } from '../../ui/common/Dialog';
 import { OutdatedDialog, OutdatedGuard } from '../../ui/common/UpdateNotice';
 import { RoughBox } from '../../ui/rough/RoughBox';
 import { RoughButton } from '../../ui/rough/RoughButton';
@@ -18,7 +17,7 @@ import './chat.css';
  * チャット（企画者の指示）：チャンネルは1つ。開いたら一番下（最新）から。
  * - 見ている所の近くだけを持つ（上にスクロールしたら古い方を少しずつ読む。120件を超えたら遠い方を外す。下に戻ったら また読む）
  * - 新しいメッセージは届け係の WebSocket ですぐ出す。上の方を見ている時は動かさずに「あたらしい メッセージ ○けん ↓」
- * - 返信欄（1段だけ）・グッド・通報（確認してから）
+ * - 返信欄（1段だけ）・グッド。通報・自分で消す・直す は無い（メッセージが消えるのは、送ってから30日たった時だけ）
  */
 
 type Thread = { parent: ChatMessage | null; items: ChatMessage[]; more: boolean; loading: boolean };
@@ -40,7 +39,6 @@ export function ChatScene() {
   const [newCount, setNewCount] = useState(0);
   const [readyAt, setReadyAt] = useState(0);
   const [thread, setThread] = useState<Thread | null>(null);
-  const [reportOf, setReportOf] = useState<ChatMessage | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [threadRoot, setThreadRoot] = useState<HTMLDivElement | null>(null);
@@ -194,12 +192,6 @@ export function ChatScene() {
   useEffect(
     () =>
       onChatEvent((e) => {
-        if (e.t === 'chat-del') {
-          const del = (m: ChatMessage): ChatMessage => (m.id === e.id ? { ...m, deleted: true, text: '', file: null } : m);
-          setItems((prev) => prev.map(del));
-          setThread((t) => (t ? { ...t, parent: t.parent ? del(t.parent) : null, items: t.items.map(del) } : t));
-          return;
-        }
         const m = e.m;
         if (m.parent !== null) {
           addReply(m);
@@ -271,21 +263,6 @@ export function ChatScene() {
     },
     [ident, blocked],
   );
-  const onReport = useCallback((m: ChatMessage) => {
-    setReportOf(m);
-  }, []);
-  const doReport = async () => {
-    const m = reportOf;
-    setReportOf(null);
-    if (!ident || !m) return;
-    if (blocked) return say(blocked);
-    const r = await chatReport(ident, m.id);
-    if (r.ok) {
-      say(tr.chat.reported);
-      if (r.data.deleted) patch(m.id, (x) => ({ ...x, deleted: true, text: '', file: null }));
-    } else if (r.error === 'old') setOld(true);
-    else say(errText(r.error));
-  };
   const openThread = useCallback(
     async (m: ChatMessage) => {
       if (!ident) return;
@@ -335,7 +312,7 @@ export function ChatScene() {
           {phase === 'ready' && hasOlder && <p className="chat-list__note pencil">{tr.chat.loading}</p>}
           {phase === 'ready' && !items.length && <p className="chat-list__note pencil" data-testid="chat-empty">{tr.chat.empty}</p>}
           {items.map((m) => (
-            <ChatMessageView key={m.id} m={m} myId={myId} root={root} lite={lite} onGood={onGood} onReply={openThread} onReport={onReport} />
+            <ChatMessageView key={m.id} m={m} myId={myId} root={root} lite={lite} onGood={onGood} onReply={openThread} />
           ))}
           {phase === 'ready' && hasNewer && <p className="chat-list__note pencil">{tr.chat.loading}</p>}
         </div>
@@ -360,7 +337,7 @@ export function ChatScene() {
               </RoughButton>
             </div>
             <div className="chat-thread__list" ref={setThreadRoot}>
-              {thread.parent && <ChatMessageView m={thread.parent} myId={myId} root={threadRoot} lite={lite} inThread onGood={onGood} onReport={onReport} />}
+              {thread.parent && <ChatMessageView m={thread.parent} myId={myId} root={threadRoot} lite={lite} inThread onGood={onGood} />}
               <div className="chat-thread__replies">
                 {thread.more && (
                   <button type="button" className="chat-act" onClick={() => void olderReplies()}>
@@ -370,36 +347,17 @@ export function ChatScene() {
                 {thread.loading && <p className="chat-list__note pencil">{tr.chat.loading}</p>}
                 {!thread.loading && !thread.items.length && <p className="chat-list__note pencil">{tr.chat.noReplies}</p>}
                 {thread.items.map((m) => (
-                  <ChatMessageView key={m.id} m={m} myId={myId} root={threadRoot} lite={lite} inThread onGood={onGood} onReport={onReport} />
+                  <ChatMessageView key={m.id} m={m} myId={myId} root={threadRoot} lite={lite} inThread onGood={onGood} />
                 ))}
               </div>
             </div>
-            {thread.parent && !thread.parent.deleted && (
+            {thread.parent && (
               <ChatComposer seed="chat-reply" ident={ident} parent={thread.parent.id} readyAt={readyAt} onCooldown={cooldown} blocked={blocked} onSent={onSent} onOld={onOld} />
             )}
           </RoughBox>
         </div>
       )}
 
-      {reportOf && (
-        <Dialog
-          seed="chat-report"
-          title={tr.chat.reportTitle}
-          onClose={() => setReportOf(null)}
-          actions={
-            <>
-              <RoughButton seed="chat-report-no" onClick={() => setReportOf(null)}>
-                {tr.common.cancel}
-              </RoughButton>
-              <RoughButton seed="chat-report-yes" stroke="var(--pen-red)" onClick={() => void doReport()} data-testid="chat-report-yes">
-                <span className="red-pen">{tr.chat.reportYes}</span>
-              </RoughButton>
-            </>
-          }
-        >
-          {tr.chat.reportText}
-        </Dialog>
-      )}
       {toast && (
         <p className="chat-toast" data-testid="chat-toast">
           {toast}

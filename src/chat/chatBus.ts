@@ -9,7 +9,7 @@ import { chatUnread } from '../online/chatApi';
  * - ゲームを閉じていた人：起動した時に、サーバーに「前回チャットを見た後の知らせ」の数を聞く
  */
 
-export type ChatEvent = { t: 'chat'; m: ChatMessage; to: string[] } | { t: 'chat-del'; id: number; parent: number | null };
+export type ChatEvent = { t: 'chat'; m: ChatMessage; to: string[] };
 
 const listeners = new Set<(e: ChatEvent) => void>();
 const unreadListeners = new Set<() => void>();
@@ -30,14 +30,11 @@ export function chatReceive(raw: unknown, myId: string): boolean {
   } catch {
     return false;
   }
-  if (e?.t !== 'chat' && e?.t !== 'chat-del') return false;
-  if (e.t === 'chat' && (!e.m || typeof e.m.id !== 'number')) return false;
-  if (e.t === 'chat') {
-    if (open) lastSeenInChat = Math.max(lastSeenInChat, e.m.id);
-    else if (e.m.userId !== myId && (e.m.all || (Array.isArray(e.to) && e.to.includes(myId)))) {
-      unread = Math.min(99, unread + 1);
-      notifyUnread();
-    }
+  if (e?.t !== 'chat' || !e.m || typeof e.m.id !== 'number') return false;
+  if (open) lastSeenInChat = Math.max(lastSeenInChat, e.m.id);
+  else if (e.m.userId !== myId && (e.m.all || (Array.isArray(e.to) && e.to.includes(myId)))) {
+    unread = Math.min(99, unread + 1);
+    notifyUnread();
   }
   listeners.forEach((f) => f(e));
   return true;

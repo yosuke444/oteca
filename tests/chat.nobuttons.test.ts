@@ -1,0 +1,80 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { hira } from '../src/i18n/ja-hira';
+import { kanji } from '../src/i18n/ja-kanji';
+import * as chatApi from '../src/online/chatApi';
+import type { ChatMessage } from '../src/online/chatApi';
+import { ChatMessageView } from '../src/scenes/Chat/ChatMessageView';
+
+/**
+ * チャット（企画者の指示で仕様を変えた）：通報・3人の通報で消える仕組み・「このメッセージは けされました」は無い。
+ * 自分のメッセージを消す・直す（編集する）もの も無い。メッセージが消えるのは、送ってから30日たった時だけ。
+ * → 通報・削除・編集のボタンが、どこにも無いことを確かめる
+ */
+
+vi.mock('../src/state/SaveContext', async () => {
+  const { createDefaultSave } = await import('../src/save/saveData');
+  const save = createDefaultSave(false);
+  return { useSave: () => ({ save }) };
+});
+
+const ME = '123451234512345';
+const OTHER = '543215432154321';
+const msg = (o: Partial<ChatMessage> = {}): ChatMessage => ({
+  id: 1,
+  parent: null,
+  userId: OTHER,
+  name: 'あお',
+  text: 'こんにちは',
+  at: Date.parse('2026-12-03T12:00:00+09:00'),
+  file: { id: 'a'.repeat(32), kind: 'png', size: 1000, shard: 0, w: 100, h: 80 },
+  all: false,
+  goods: 2,
+  replies: 1,
+  good: false,
+  ...o,
+});
+const noop = () => {};
+const render = (m: ChatMessage, inThread = false) =>
+  renderToStaticMarkup(createElement(ChatMessageView, { m, myId: ME, root: null, lite: false, inThread, onGood: noop, onReply: inThread ? undefined : noop }));
+
+/** 通報・削除・編集を思わせる ことば（ひらがな・漢字）と、目印 */
+const WORDS = /通報|つうほう|削除|さくじょ|消す|けす|消去|編集|へんしゅう|直す|なおす|取り消す|report|delete|edit|remove/i;
+const TESTIDS = /data-testid="chat-(report|delete|edit|remove)/;
+
+describe('CN01 通報・削除・編集のボタンがどこにも無い', () => {
+  it('メッセージに出るボタンは グッド・返信・ファイルの保存 だけ（自分のもの・人のもの・返信欄の中・ファイルあり）', () => {
+    for (const html of [render(msg()), render(msg({ userId: ME })), render(msg(), true), render(msg({ userId: ME, parent: 9 }), true), render(msg({ file: null }))]) {
+      const ids = [...html.matchAll(/<button[^>]*data-testid="([^"]+)"/g)].map((m) => m[1]);
+      expect(ids.every((id) => ['chat-good', 'chat-reply', 'chat-download'].includes(id)), ids.join()).toBe(true);
+      expect(html).not.toMatch(TESTIDS);
+      // ボタンの文字にも無い
+      const labels = [...html.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
+      for (const l of labels) expect(l).not.toMatch(WORDS);
+    }
+  });
+  it('「このメッセージは けされました」の表示も無い', () => {
+    for (const d of [hira, kanji]) {
+      const keys = [...Object.keys(d.chat), ...Object.keys(d.chat.errors)];
+      for (const k of ['report', 'reportTitle', 'reportText', 'reportYes', 'reported', 'deleted', 'delete', 'edit', 'own', 'again', 'limit']) expect(keys).not.toContain(k);
+      const texts = Object.values(d.chat)
+        .flatMap((v) => (typeof v === 'string' ? [v] : typeof v === 'object' ? Object.values(v as object) : []))
+        .filter((v): v is string => typeof v === 'string');
+      for (const t of texts) expect(t, t).not.toMatch(/けされ|消され|通報|つうほう|へんしゅう|編集/);
+    }
+  });
+  it('チャットの画面のコードに、通報・削除・編集の目印もボタンも無い', () => {
+    for (const f of readdirSync('src/scenes/Chat').filter((n) => n.endsWith('.tsx'))) {
+      const src = readFileSync(`src/scenes/Chat/${f}`, 'utf8');
+      expect(src, f).not.toMatch(/chat-(report|delete|edit|remove)|onReport|onDelete|onEdit|chatReport|chatDelete|chatEdit|deleted/);
+    }
+  });
+  it('サーバーを呼ぶ道にも無い（読む・送る・グッド・見た だけ）', () => {
+    expect(Object.keys(chatApi).filter((k) => typeof (chatApi as Record<string, unknown>)[k] === 'function').sort()).toEqual(['chatFileUrl', 'chatGood', 'chatList', 'chatPost', 'chatSeen', 'chatUnread']);
+    const worker = readFileSync('worker/src/chat.ts', 'utf8');
+    expect(worker).not.toMatch(/\/chat\/(report|delete|edit)|chat_reports|deleted/);
+    expect(readFileSync('worker/migrations/0006_chat.sql', 'utf8')).not.toMatch(/chat_reports|deleted|reports/);
+  });
+});

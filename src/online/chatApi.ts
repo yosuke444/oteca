@@ -19,11 +19,10 @@ export type ChatMessage = {
   all: boolean;
   goods: number;
   replies: number;
-  deleted: boolean;
   good?: boolean;
 };
 /** 開いた時の自分の様子 */
-export type ChatMe = { wait: number; files: number; bytes: number; reports: number; allBytes: number; busy: boolean; suspended: number | null };
+export type ChatMe = { wait: number; files: number; bytes: number; allBytes: number; busy: boolean; suspended: number | null };
 export type ChatListRes = { messages: ChatMessage[]; parent?: ChatMessage; more: boolean; lite?: boolean; me?: ChatMe };
 export type Ident = { userId: string; token: string };
 
@@ -65,10 +64,6 @@ export function chatSeen(id: Ident, msgId: number): Promise<ApiRes<{ ok: true }>
 
 export function chatGood(id: Ident, msgId: number): Promise<ApiRes<{ good: boolean; goods: number }>> {
   return postJson('/chat/good', id, { id: msgId });
-}
-
-export function chatReport(id: Ident, msgId: number): Promise<ApiRes<{ ok: true; deleted: boolean }>> {
-  return postJson('/chat/report', id, { id: msgId });
 }
 
 /** 送る（ファイルは1つまで。multipart：meta に JSON、file にファイル） */

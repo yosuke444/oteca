@@ -116,9 +116,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.chat-msg__deleted {
-  font-size: 18px;
-}
 .chat-link {
   color: var(--pen-blue);
   text-decoration: underline;
@@ -152,12 +149,6 @@
 .chat-act.is-on {
   background: var(--marker-yellow);
   border-color: var(--pen-red);
-}
-.chat-act--report {
-  margin-left: auto;
-  color: var(--pencil);
-  border-color: var(--pencil);
-  border-style: dashed;
 }
 
 /* 画像・音・動画（大きさは先に決めておく） */

@@ -59,7 +59,6 @@ try {
     add('ファイルを読む（300KB）', (await api(B, `/chat/file?s=${fileMsgs[i].file.shard}&id=${fileMsgs[i].file.id}`)).count);
     add('出る時の「見た」', (await api(B, '/chat/seen', { method: 'POST', body: { userId: U[i].id, token: U[i].token, v: PROTOCOL, id: ids[9] } })).count);
   }
-  for (let i = 0; i < 3; i++) add('通報', (await api(B, '/chat/report', { method: 'POST', body: { userId: U[i + 1].id, token: U[i + 1].token, v: PROTOCOL, id: ids[0] } })).count);
   // 30日で消す：今のものを ぜんぶ31日前にして消す（1件あたり）
   const before = (await admin({ op: 'count' })).json.messages;
   await admin({ op: 'age', days: 31 });

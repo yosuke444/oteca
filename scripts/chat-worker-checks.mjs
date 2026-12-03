@@ -1,5 +1,5 @@
 // チャット（企画者の指示）の Worker の確かめ（scripts/worker-test.mjs から呼ぶ。手元の wrangler dev・まっさらな D1）
-// ①150字 ②NG ワード ③10秒（サーバー）④ファイルの量 ⑤中身で種類 ⑦@c・@ID の知らせ ⑧グッド ⑨返信 ⑩通報の回数 ⑪3人で消える ⑫30日 ⑬なりすまし ⑭停止中
+// ①150字 ②NG ワード ③10秒（サーバー）④ファイルの量 ⑤中身で種類 ⑦@c・@ID の知らせ ⑧グッド ⑨返信 ⑩⑪通報・削除・編集は無い（消えるのは30日だけ） ⑫30日 ⑬なりすまし ⑭停止中
 import { LOCAL_ADMIN_KEY as ADMIN, ORIGIN, api, pid, register, sleep, until } from './worker-dev.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -182,51 +182,26 @@ export async function chatChecks(B, check) {
   check('⑨ 返信の中の @ID も知らせになる', (await unread(A)) === 1);
   check('返信にも150字・NG の決まりが効く', (await send(D, 'い'.repeat(151), { parent: target })).json?.error === 'long' && (await send(D, 'しね', { parent: target })).json?.error === 'ng');
 
-  // ⑩ 通報：同じ人の2回目・1日4回目・自分のもの
+  // ⑩⑪ 通報・削除・編集の道は無い（企画者の指示で仕様を変えた。メッセージが消えるのは30日たった時だけ）
   const victims = [];
-  for (let i = 0; i < 5; i++) victims.push((await send(A, `つうほう される ${i}`)).json.message.id);
-  const rep = (u, id) => call(u, '/chat/report', { id });
-  const re1 = await rep(Bo, victims[0]);
-  const re2 = await rep(Bo, victims[0]);
-  check('⑩ 同じ人が同じメッセージに2回は通報できない', re1.status === 200 && re2.status === 409 && re2.json?.error === 'again');
-  await rep(Bo, victims[1]);
-  await rep(Bo, victims[2]);
-  const re4 = await rep(Bo, victims[3]);
-  check('⑩ 1人1日3回まで（4回目は 429）', re4.status === 429 && re4.json?.error === 'limit', JSON.stringify(re4));
-  check('自分のメッセージは通報できない', (await rep(A, victims[4])).json?.error === 'own');
-
-  // 作ったばかりのアカウント（24時間たっていない）の通報は、消すまでの3人に数えない（使い捨てのアカウントで消せない）
-  const fresh = [];
-  for (let i = 0; i < 3; i++) fresh.push(await register(B, pid(960 + i, 'c'), 'しんき' + i));
-  const fr3 = [];
-  for (const u of fresh) fr3.push((await rep(u, victims[4])).json);
-  check('作ったばかりのアカウント3つの通報では消えない', fr3.every((r) => r?.ok === true && r.deleted === false) && !(await list(G)).json.messages.find((m) => m.id === victims[4])?.deleted, JSON.stringify(fr3));
-  await admin({ op: 'age-players', days: 2 });
-
-  // ⑪ 違う3人で消える。返信欄は残る
-  wsB.msgs.length = 0;
-  const parentId = target;
-  await rep(D, parentId);
-  await rep(E, parentId);
-  const third3 = await rep(F, parentId);
-  check('⑪ 違う3人の通報で消える', third3.json?.deleted === true);
-  const after = (await list(G)).json.messages.find((m) => m.id === parentId);
-  check('⑪ 文とファイルは消えて「けされました」だけ（deleted）', after?.deleted === true && after.text === '' && after.file === null);
-  const th2 = (await list(G, `&parent=${parentId}`)).json;
-  check('⑪ 返信欄は残って見られる', th2.parent?.deleted === true && th2.messages.length === 2);
-  await until(() => wsB.msgs.some((m) => m.t === 'chat-del'), 4000);
-  check('⑪ 消えたことも開いている人にすぐ届く', wsB.msgs.some((m) => m.t === 'chat-del' && m.id === parentId));
-  const delFile = await rep(D, gif.json.message.id).then(() => rep(E, gif.json.message.id)).then(() => rep(G, gif.json.message.id));
+  for (let i = 0; i < 5; i++) victims.push((await send(A, `のこる メッセージ ${i}`)).json.message.id);
+  const noRoutes = [];
+  for (const path of ['/chat/report', '/chat/delete', '/chat/edit', '/chat/remove', '/chat/update']) {
+    noRoutes.push((await call(Bo, path, { id: victims[0], text: 'かえた' })).status);
+    noRoutes.push((await call(A, path, { id: victims[0], text: 'かえた' })).status);
+  }
+  check('⑩ 通報・削除・編集の道は無い（人のもの・自分のもの どちらも 404）', noRoutes.every((x) => x === 404), JSON.stringify(noRoutes));
+  const still = (await list(G)).json.messages.find((m) => m.id === victims[0]);
+  check('⑪ 何をしてもメッセージは そのまま（文・ファイルは残る。「けされました」も無い）', still?.text === 'のこる メッセージ 0' && !('deleted' in still) && (await list(G, `&parent=${target}`)).json.messages.length === 2);
   const fr2 = await fetch(`${B}/chat/file?s=${gif.json.message.file.shard}&id=${gif.json.message.file.id}`, { headers: { Origin: ORIGIN } });
-  check('⑪ 消したメッセージのファイルも消える（404）', delFile.json?.deleted === true && fr2.status === 404);
-  check('消えたメッセージにはグッド・返信できない', (await call(C, '/chat/good', { id: parentId })).status === 409 && (await send(C, 'まだ？', { parent: parentId })).status === 409);
+  check('⑪ ファイルも30日たつまでは読める', fr2.status === 200);
 
   // ⑭ 停止中は読めるが書けない
   await api(B, '/admin/suspend', { method: 'POST', admin: ADMIN, origin: null, body: { userId: H.id, days: 7, reason: '' } });
   await admin({ op: 'cooldown', userId: H.id });
   const sp = await post(H, { text: 'かけない' });
   const sl = await list(H, '&open=1');
-  check('⑭ 停止中は書けない（投稿・グッド・通報 403）が、読める', sp.status === 403 && (await call(H, '/chat/good', { id: victims[4] })).status === 403 && (await rep(H, victims[4])).status === 403 && sl.status === 200 && sl.json.me.suspended !== null);
+  check('⑭ 停止中は書けない（投稿・グッド 403）が、読める', sp.status === 403 && (await call(H, '/chat/good', { id: victims[4] })).status === 403 && sl.status === 200 && sl.json.me.suspended !== null);
   await api(B, '/admin/unsuspend', { method: 'POST', admin: ADMIN, origin: null, body: { userId: H.id } });
 
   // ⑫ 30日たったメッセージとファイルが消える（返信・グッド・通報の記録・知らせも）
@@ -240,8 +215,8 @@ export async function chatChecks(B, check) {
   const left = (await admin({ op: 'count' })).json;
   const remain = (await list(A)).json.messages;
   check(
-    '⑫ 30日たったメッセージ・返信・グッド・通報の記録・知らせ・ファイルが消える（新しいものは残る）',
-    cl.json.messages > 0 && left.goods === 0 && left.reports === 0 && left.mentions === 0 && remain.length >= 1 && remain.every((m) => m.at > Date.now() - 30 * 86400e3) && remain.length === 1 && remain[0].id === young.json.message.id && lateReply.status === 200 && left.messages === 1 && left.fileParts === 0,
+    '⑫ 30日たったメッセージ・返信・グッド・知らせ・ファイルが消える（新しいものは残る）',
+    cl.json.messages > 0 && left.goods === 0 && left.mentions === 0 && remain.length >= 1 && remain.every((m) => m.at > Date.now() - 30 * 86400e3) && remain.length === 1 && remain[0].id === young.json.message.id && lateReply.status === 200 && left.messages === 1 && left.fileParts === 0,
     JSON.stringify({ cl: cl.json, before, left, remain: remain.map((m) => m.text) }),
   );
   const oldFile = await fetch(`${B}/chat/file?s=${fileOnly.json.message.file.shard}&id=${fileOnly.json.message.file.id}`, { headers: { Origin: ORIGIN } });

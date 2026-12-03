@@ -466,7 +466,7 @@ export default {
     // まとめ処理は受付係の中で（Worker は待つだけ。CPU 時間をほとんど使わない）
     // 予定の更新：その回が もう済んでいれば何もしない（受付係の目覚ましが先に動いた時など。v2.7）
     ctx.waitUntil(batchViaLobby(new Ctx(env), Date.now(), true).then(() => undefined));
-    // チャット：送ってから30日たったものを消す（返信・グッド・通報の記録・ファイルごと）
+    // チャット：送ってから30日たったものを消す（返信・グッド・ファイルごと）
     ctx.waitUntil(chatCleanup(new Ctx(env), Date.now()).then(() => undefined, (e) => console.error(e)));
   },
 };

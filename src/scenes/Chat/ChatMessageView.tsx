@@ -5,7 +5,7 @@ import { type ChatFile, type ChatMessage, chatFileUrl } from '../../online/chatA
 import { formatUserId } from '../../save/userId';
 
 /**
- * チャットの1つのメッセージ（企画者の指示）。文は部品に分けて「ただの文字」として出す（HTML として入れない）。
+ * チャットの1つのメッセージ（企画者の指示。グッドと返信だけ。通報・消す・直す のボタンは無い）。文は部品に分けて「ただの文字」として出す（HTML として入れない）。
  * URL（http・https だけ）は別のタブで開くリンク、@c と @ID は色を変える（自分あては さらに目立たせる）。
  * 画像・音・動画は、画面に近づいた時だけ読む（遠くに離れて画面から外れたら、読んだものも捨てる）。
  */
@@ -136,50 +136,34 @@ export type MsgProps = {
   inThread?: boolean;
   onGood: (m: ChatMessage) => void;
   onReply?: (m: ChatMessage) => void;
-  onReport: (m: ChatMessage) => void;
 };
 
-export const ChatMessageView = memo(function ChatMessageView({ m, myId, root, lite, inThread, onGood, onReply, onReport }: MsgProps) {
+export const ChatMessageView = memo(function ChatMessageView({ m, myId, root, lite, inThread, onGood, onReply }: MsgProps) {
   const tr = useT();
   const d = new Date(m.at);
-  const toMe = !m.deleted && m.userId !== myId && (m.all || tokenizeChat(m.text).some((t) => t.k === 'user' && t.id === myId));
+  const toMe = m.userId !== myId && (m.all || tokenizeChat(m.text).some((t) => t.k === 'user' && t.id === myId));
   const mine = m.userId === myId;
   return (
-    <div className={`chat-msg${toMe ? ' chat-msg--to-me' : ''}${mine ? ' chat-msg--mine' : ''}${m.deleted ? ' chat-msg--deleted' : ''}`} data-id={m.id} data-testid="chat-msg">
+    <div className={`chat-msg${toMe ? ' chat-msg--to-me' : ''}${mine ? ' chat-msg--mine' : ''}`} data-id={m.id} data-testid="chat-msg">
       <div className="chat-msg__head">
         <span className="chat-msg__name">{m.name || tr.chat.nameless}</span>
         <span className="chat-msg__id">{formatUserId(m.userId)}</span>
         <span className="chat-msg__time">{tr.chat.time(d.getMonth() + 1, d.getDate(), pad(d.getHours()), pad(d.getMinutes()))}</span>
         {toMe && <span className="chat-msg__tome red-pen">{tr.chat.toMe}</span>}
       </div>
-      {m.deleted ? (
-        <p className="chat-msg__text chat-msg__deleted pencil" data-testid="chat-deleted">
-          {tr.chat.deleted}
+      {m.text && (
+        <p className="chat-msg__text">
+          <ChatText text={m.text} myId={myId} />
         </p>
-      ) : (
-        <>
-          {m.text && (
-            <p className="chat-msg__text">
-              <ChatText text={m.text} myId={myId} />
-            </p>
-          )}
-          {m.file && <Media f={m.file} root={root} lite={lite} msgId={m.id} />}
-        </>
       )}
+      {m.file && <Media f={m.file} root={root} lite={lite} msgId={m.id} />}
       <div className="chat-msg__foot">
-        {!m.deleted && (
-          <button type="button" className={`chat-act chat-act--good${m.good ? ' is-on' : ''}`} onClick={() => onGood(m)} data-testid="chat-good" aria-pressed={!!m.good}>
-            👍 {tr.chat.good} {m.goods > 0 ? m.goods : ''}
-          </button>
-        )}
+        <button type="button" className={`chat-act chat-act--good${m.good ? ' is-on' : ''}`} onClick={() => onGood(m)} data-testid="chat-good" aria-pressed={!!m.good}>
+          👍 {tr.chat.good} {m.goods > 0 ? m.goods : ''}
+        </button>
         {!inThread && onReply && (
           <button type="button" className="chat-act chat-act--reply" onClick={() => onReply(m)} data-testid="chat-reply">
             💬 {tr.chat.replies(m.replies)}
-          </button>
-        )}
-        {!mine && !m.deleted && (
-          <button type="button" className="chat-act chat-act--report" onClick={() => onReport(m)} data-testid="chat-report">
-            {tr.chat.report}
           </button>
         )}
       </div>

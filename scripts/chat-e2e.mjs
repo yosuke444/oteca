@@ -1,12 +1,12 @@
 // チャット（企画者の指示）の確認とスクリーンショット。npm run dev（ポート 5175）のまま node scripts/chat-e2e.mjs
 // - 手元の Worker を まっさらな保存領域で別に起動し（scripts/worker-dev.mjs。ポート 8788）、ゲームの localhost:8787 への通信をそこへ向ける
-// - 2つのタブ（別の人。別々のブラウザの入れ物）：リアルタイムで届く・知らせの印が付く・返信欄・消えたメッセージ
+// - 2つのタブ（別の人。別々のブラウザの入れ物）：リアルタイムで届く・知らせの印が付く・返信欄
 // - メッセージ1000件：開いた時の速さ・上にスクロールした時の軽さ（画面に持っている数）
-// - スクショ：文・画像・mp3・mp4・返信欄・消えたメッセージ・知らせの印（1280×720・844×390）
+// - スクショ：文・画像・mp3・mp4・返信欄・知らせの印（1280×720・844×390）。通報・削除・編集のボタンが無いこと
 import { chromium } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { BASE, SIZES } from './pw.mjs';
-import { LOCAL_ADMIN_KEY as ADMIN, api, pid, register, startWorker } from './worker-dev.mjs';
+import { LOCAL_ADMIN_KEY as ADMIN, api, startWorker } from './worker-dev.mjs';
 
 const PROTOCOL = Number(/PROTOCOL_VERSION = ([0-9]+);/.exec(readFileSync(new URL('../src/config/version.ts', import.meta.url), 'utf8'))[1]);
 const problems = [];
@@ -316,32 +316,28 @@ try {
     await shot(B.page, tag, '4_thread');
     await B.page.getByTestId('chat-thread-close').click();
 
-    // ⑪ 消えたメッセージ（違う3人が通報）。返信欄は残る
-    const victim = (await api(W, `/chat/list?userId=${sb.userId}&token=${sb.ranking.token}&v=${PROTOCOL}`)).json.messages.find((m) => m.text.includes('みんな あつまれ'));
-    for (let i = 0; i < 3; i++) {
-      const u = await register(W, pid(700 + i + (tag === SIZES[0].name ? 0 : 10), 'e'), `つうほう${i}`);
-      await admin({ op: 'age-players', days: 2 });
-      await api(W, '/chat/report', { method: 'POST', body: { userId: u.id, token: u.token, v: PROTOCOL, id: victim.id } });
-    }
-    await B.page.waitForTimeout(1200);
-    const del = B.page.locator('[data-testid="chat-msg"]', { has: B.page.getByTestId('chat-deleted') }).first();
-    check((await del.count()) === 1, `${tag} ⑪ 3人の通報で「このメッセージは けされました」（リアルタイム）`);
-    await del.getByTestId('chat-reply').click();
-    await B.page.getByTestId('chat-thread').waitFor();
-    await B.page.waitForTimeout(600);
-    check((await B.page.getByTestId('chat-thread').locator('[data-testid="chat-msg"]').count()) === 2, `${tag} ⑪ 消えたメッセージの返信欄は残る`);
-    await shot(B.page, tag, '5_deleted_thread');
-    await B.page.getByTestId('chat-thread-close').click();
-    await B.page.getByTestId('chat-list').evaluate((el) => (el.scrollTop = 0));
-    await B.page.waitForTimeout(800);
-    await shot(B.page, tag, '6_deleted');
-    // 通報の確認（押す前に確認）
-    const other = B.page.locator('[data-testid="chat-msg"]', { hasText: 'リアルタイムで' }).first();
-    await other.getByTestId('chat-report').click();
-    check((await B.page.getByTestId('chat-report-yes').count()) === 1, `${tag} 通報は押す前に確認を出す`);
-    await shot(B.page, tag, '7_report_confirm');
-    await B.page.getByTestId('chat-report-yes').click();
-    await B.page.waitForTimeout(600);
+    // 通報・削除・編集のボタンは どこにも無い（自分のメッセージ・人のメッセージ・返信欄の中。押せるものの文字にも無い）
+    const WORDS = /通報|つうほう|削除|さくじょ|けす|消す|編集|へんしゅう|なおす|直す/;
+    const noButtons = async (page, where) => {
+      const testids = await page.locator('[data-testid^="chat-report"],[data-testid^="chat-delete"],[data-testid^="chat-edit"],[data-testid="chat-deleted"]').count();
+      const labels = await page.locator('.chat-scene button, .chat-scene [role="button"]').evaluateAll((bs) => bs.map((b) => b.textContent ?? ''));
+      // 長押し・右クリックで出る手元のメニューも無い
+      const menus = await page.locator('[data-testid="chat-msg"]').first().evaluate(async (el) => {
+        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 200));
+        return document.querySelectorAll('.chat-scene [role="menu"], .chat-scene .chat-menu').length;
+      });
+      check(testids === 0 && labels.every((l) => !WORDS.test(l)) && menus === 0, `${tag} 通報・削除・編集のボタンが無い（${where}）：${testids} ${labels.filter((l) => WORDS.test(l))} ${menus}`);
+    };
+    await noButtons(B.page, '人のメッセージ');
+    await noButtons(A.page, '自分のメッセージ');
+    const mineFirst = A.page.locator('[data-testid="chat-msg"]', { hasText: 'みんな あつまれ' }).first();
+    await mineFirst.getByTestId('chat-reply').click();
+    await A.page.getByTestId('chat-thread').waitFor();
+    await A.page.waitForTimeout(500);
+    await noButtons(A.page, '返信欄の中');
+    await shot(A.page, tag, '5_thread_mine');
+    await A.page.getByTestId('chat-thread-close').click();
 
     for (const p of [A, B, Cc]) {
       const errs = p.errors.filter((e) => !/favicon|ERR_CONNECTION|Failed to load resource|net::ERR/.test(e));

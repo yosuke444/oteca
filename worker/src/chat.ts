@@ -11,10 +11,10 @@ import { randomHex, sameText, sha256Hex } from './util';
 
 /**
  * チャット（企画者の指示）。チャンネルは1つ。送り主のIDと名前はサーバーが登録の情報から決める（端末から来た名前は使わない）。
- * - 字数・NG ワード・10秒・ファイルの種類と大きさ・1日の量・通報は、ぜんぶサーバーでも確かめる（端末と同じ src/chat の決まり）
+ * - 字数・NG ワード・10秒・ファイルの種類と大きさ・1日の量は、ぜんぶサーバーでも確かめる（端末と同じ src/chat の決まり）
  * - ファイルは D1 のファイル専用のデータベース8つ（FILES0〜7）に、送った日で4日ずつ順に入れる（R2 は使わない）
- * - 新しいメッセージ・消したメッセージは、届け係（GiftHub。トロフィあげと同じ WebSocket）で開いている全員にすぐ送る
- * - 30日たったものは Cron（chatCleanup）で、返信・グッド・通報の記録・ファイルごと消す
+ * - 新しいメッセージは、届け係（GiftHub。トロフィあげと同じ WebSocket）で開いている全員にすぐ送る
+ * - メッセージが消えるのは、送ってから30日たった時だけ（Cron の chatCleanup。返信・グッド・ファイルごと）。通報・自分で消す・直す はしない（企画者の指示）
  */
 
 export type ChatCtx = Db & {
@@ -36,7 +36,6 @@ export type ChatMessage = {
   all: boolean;
   goods: number;
   replies: number;
-  deleted: boolean;
   /** 自分がグッドを付けているか（読む人ごと。知らせには入れない） */
   good?: boolean;
 };
@@ -57,9 +56,8 @@ type Row = {
   mention_all: number;
   goods: number;
   replies: number;
-  deleted: number;
 };
-const COLS = `id, parent, user_id, name, text, created, file_id, file_kind, file_size, file_shard, file_w, file_h, mention_all, goods, replies, deleted`;
+const COLS = `id, parent, user_id, name, text, created, file_id, file_kind, file_size, file_shard, file_w, file_h, mention_all, goods, replies`;
 
 function toMessage(r: Row): ChatMessage {
   return {
@@ -67,16 +65,15 @@ function toMessage(r: Row): ChatMessage {
     parent: r.parent,
     userId: r.user_id,
     name: r.name,
-    text: r.deleted ? '' : r.text,
+    text: r.text,
     at: r.created,
     file:
-      !r.deleted && r.file_id && r.file_kind
+      r.file_id && r.file_kind
         ? { id: r.file_id, kind: r.file_kind as ChatFileKind, size: r.file_size ?? 0, shard: r.file_shard ?? 0, w: r.file_w ?? 0, h: r.file_h ?? 0 }
         : null,
     all: r.mention_all === 1,
     goods: r.goods,
     replies: r.replies,
-    deleted: r.deleted === 1,
   };
 }
 
@@ -163,12 +160,11 @@ export async function chatRoute(p: string, req: Request, c: ChatCtx, url: URL, n
   if (!me) return json({ error: 'auth' }, 401);
   if (await tooOld(c.env, b.v, now)) return json({ error: 'old' }, 426);
   if (p === '/chat/seen') return seen(c, me.id, b.id);
-  // 停止中は読めるが書けない（投稿・グッド・通報）
+  // 停止中は読めるが書けない（投稿・グッド）
   const sus = await suspendedUntil(c, [me.id], now);
   if (me.id in sus) return json({ error: 'suspended', until: sus[me.id] }, 403);
   if (p === '/chat/post') return post(c, me, b, file, now);
   if (p === '/chat/good') return good(c, me.id, b.id);
-  if (p === '/chat/report') return report(c, me.id, b.id, now);
   return json({ error: 'not found' }, 404);
 }
 
@@ -184,16 +180,15 @@ async function list(c: ChatCtx, userId: string, o: { before: number | null; afte
   let lite = false;
   let me: Record<string, unknown> | undefined;
   if (o.open) {
-    // 開いた回数を数える（無料枠を守る：多い日は読む量を減らす）。自分の残り（10秒・ファイル・通報）と停止中か
+    // 開いた回数を数える（無料枠を守る：多い日は読む量を減らす）。自分の残り（10秒・ファイル）と停止中か
     const d = (await c.all<{ opens: number; bytes: number; posts: number }>(`INSERT INTO chat_days (day, opens) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET opens = opens + 1 RETURNING opens, bytes, posts`, day))[0];
     lite = (d?.opens ?? 0) > CHAT.guardOpensPerDay;
-    const u = (await c.all<{ last_post: number; file_day: number; files: number; bytes: number; report_day: number; reports: number }>(`SELECT last_post, file_day, files, bytes, report_day, reports FROM chat_users WHERE user_id = ?`, userId))[0];
+    const u = (await c.all<{ last_post: number; file_day: number; files: number; bytes: number }>(`SELECT last_post, file_day, files, bytes FROM chat_users WHERE user_id = ?`, userId))[0];
     const sus = await suspendedUntil(c, [userId], now);
     me = {
       wait: Math.max(0, (u?.last_post ?? 0) + CHAT.cooldownMs - now),
       files: u && u.file_day === day ? u.files : 0,
       bytes: u && u.file_day === day ? u.bytes : 0,
-      reports: u && u.report_day === day ? u.reports : 0,
       allBytes: d?.bytes ?? 0,
       busy: (d?.posts ?? 0) >= CHAT.guardPostsPerDay,
       suspended: userId in sus ? sus[userId] : null,
@@ -277,13 +272,12 @@ async function post(c: ChatCtx, me: { id: string; name: string }, b: Record<stri
     if (!chk.ok) return json({ error: chk.reason === 'size' ? 'size' : 'type' }, 400);
     kind = chk.kind;
   }
-  // 返信：親は返信でない・消されていない・ある
+  // 返信：親は返信でない・ある（30日たって消えたものには返信できない）
   const parent = b.parent === undefined || b.parent === null ? null : b.parent;
   if (parent !== null) {
     if (!isMsgId(parent)) return json({ error: 'bad' }, 400);
-    const pr = (await c.all<{ parent: number | null; deleted: number }>(`SELECT parent, deleted FROM chat_messages WHERE id = ?`, parent))[0];
+    const pr = (await c.all<{ parent: number | null }>(`SELECT parent FROM chat_messages WHERE id = ?`, parent))[0];
     if (!pr || pr.parent !== null) return json({ error: 'gone' }, 404);
-    if (pr.deleted) return json({ error: 'gone' }, 409);
   }
   const day = chatDay(now);
   // 無料枠を守る：全体の1日の投稿が多すぎる日は止める
@@ -390,7 +384,6 @@ async function post(c: ChatCtx, me: { id: string; name: string }, b: Record<stri
     all: ment.all,
     goods: 0,
     replies: 0,
-    deleted: false,
   };
   await broadcast(c, { t: 'chat', m: msg, to: ment.ids.filter((x) => x !== me.id) });
   return json({ ok: true, message: { ...msg, good: false } });
@@ -410,9 +403,8 @@ async function broadcast(c: ChatCtx, body: unknown): Promise<void> {
 // ---------------------------------------------------------------- グッド（1人1回。もう一度で取り消し）
 async function good(c: ChatCtx, userId: string, id: unknown): Promise<Response> {
   if (!isMsgId(id)) return json({ error: 'bad' }, 400);
-  const m = (await c.all<{ deleted: number }>(`SELECT deleted FROM chat_messages WHERE id = ?`, id))[0];
+  const m = (await c.all<{ id: number }>(`SELECT id FROM chat_messages WHERE id = ?`, id))[0];
   if (!m) return json({ error: 'gone' }, 404);
-  if (m.deleted) return json({ error: 'gone' }, 409);
   const add = await c.run(`INSERT INTO chat_goods (msg_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, id, userId);
   if (add.meta.changes) {
     const r = await c.all<{ goods: number }>(`UPDATE chat_messages SET goods = goods + 1 WHERE id = ? RETURNING goods`, id);
@@ -423,49 +415,6 @@ async function good(c: ChatCtx, userId: string, id: unknown): Promise<Response> 
     ? await c.all<{ goods: number }>(`UPDATE chat_messages SET goods = MAX(0, goods - 1) WHERE id = ? RETURNING goods`, id)
     : await c.all<{ goods: number }>(`SELECT goods FROM chat_messages WHERE id = ?`, id);
   return json({ good: false, goods: r[0]?.goods ?? 0 });
-}
-
-// ---------------------------------------------------------------- 通報（同じメッセージに1回・1日3回。違う3人で消す。ぜんぶサーバーで数える）
-async function report(c: ChatCtx, userId: string, id: unknown, now: number): Promise<Response> {
-  if (!isMsgId(id)) return json({ error: 'bad' }, 400);
-  const m = (await c.all<{ user_id: string; parent: number | null; deleted: number; file_id: string | null; file_shard: number | null }>(
-    `SELECT user_id, parent, deleted, file_id, file_shard FROM chat_messages WHERE id = ?`,
-    id,
-  ))[0];
-  if (!m) return json({ error: 'gone' }, 404);
-  if (m.user_id === userId) return json({ error: 'own' }, 400);
-  if (m.deleted) return json({ error: 'gone' }, 409);
-  if ((await c.all(`SELECT 1 FROM chat_reports WHERE msg_id = ? AND user_id = ?`, id, userId)).length) return json({ error: 'again' }, 409);
-  const day = chatDay(now);
-  await c.run(`INSERT INTO chat_users (user_id) VALUES (?) ON CONFLICT(user_id) DO NOTHING`, userId);
-  const take = await c.run(
-    `UPDATE chat_users SET report_day = ?, reports = CASE WHEN report_day = ? THEN reports + 1 ELSE 1 END WHERE user_id = ? AND (report_day <> ? OR reports < ?)`,
-    day,
-    day,
-    userId,
-    day,
-    CHAT.reportsPerDay,
-  );
-  if (!take.meta.changes) return json({ error: 'limit' }, 429);
-  const ins = await c.run(`INSERT INTO chat_reports (msg_id, user_id, created) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, id, userId, now);
-  if (!ins.meta.changes) {
-    await c.run(`UPDATE chat_users SET reports = MAX(0, reports - 1) WHERE user_id = ? AND report_day = ?`, userId, day);
-    return json({ error: 'again' }, 409);
-  }
-  // 作ったばかりのアカウント（24時間たっていない）の通報は、記録はするが「消すまでの3人」には数えない
-  // （使い捨てのアカウントを3つ作って、ほかの人のメッセージを消せないように）
-  const created = (await c.all<{ created: number }>(`SELECT created FROM players WHERE id = ?`, userId))[0]?.created ?? now;
-  if (now - created < CHAT.reporterMinAgeMs) return json({ ok: true, deleted: false });
-  const n = (await c.all<{ reports: number }>(`UPDATE chat_messages SET reports = reports + 1 WHERE id = ? RETURNING reports`, id))[0]?.reports ?? 0;
-  if (n < CHAT.reportsToDelete) return json({ ok: true, deleted: false });
-  // 違う3人：文とファイルを消して「このメッセージは けされました」だけ残す（返信欄は残す）
-  await c.batch([
-    { q: `UPDATE chat_messages SET deleted = 1, text = '', file_id = NULL, file_kind = NULL, file_size = NULL, file_shard = NULL, file_w = NULL, file_h = NULL, mention_all = 0 WHERE id = ?`, binds: [id] },
-    { q: `DELETE FROM chat_mentions WHERE msg_id = ?`, binds: [id] },
-  ]);
-  if (m.file_id && m.file_shard !== null) await c.files(m.file_shard).run(`DELETE FROM chat_files WHERE id = ?`, m.file_id);
-  await broadcast(c, { t: 'chat-del', id, parent: m.parent });
-  return json({ ok: true, deleted: true });
 }
 
 // ---------------------------------------------------------------- ファイルを返す
@@ -508,7 +457,6 @@ export async function chatCleanup(c: ChatCtx, now: number): Promise<{ messages: 
   if (messages)
     await c.batch([
       { q: `DELETE FROM chat_goods WHERE msg_id IN (${target})`, binds: [cut] },
-      { q: `DELETE FROM chat_reports WHERE msg_id IN (${target})`, binds: [cut] },
       { q: `DELETE FROM chat_mentions WHERE msg_id IN (${target})`, binds: [cut] },
       { q: `DELETE FROM chat_messages WHERE parent < ? AND parent IS NOT NULL`, binds: [cut] },
       { q: `DELETE FROM chat_messages WHERE id < ?`, binds: [cut] },
@@ -546,10 +494,6 @@ export async function chatTestOp(c: ChatCtx, b: Record<string, unknown>, now: nu
       for (const r of rows) if (r.file_id && r.file_shard !== null) await c.files(r.file_shard).run(`UPDATE chat_files SET created = created - ? WHERE id = ?`, ms, r.file_id);
       return json({ ok: true, changed: rows.length });
     }
-    case 'age-players':
-      // 登録した日を days 日前にする（通報を「消すまでの3人」に数える、24時間たったアカウントにする）
-      await c.run(`UPDATE players SET created = created - ?`, Number(b.days) * 86_400_000 || 0);
-      return json({ ok: true });
     case 'cleanup':
       return json(await chatCleanup(c, Number.isSafeInteger(b.now) ? (b.now as number) : now));
     case 'day': {
@@ -567,7 +511,6 @@ export async function chatTestOp(c: ChatCtx, b: Record<string, unknown>, now: nu
       return json({
         messages: await n(`SELECT COUNT(*) AS n FROM chat_messages`),
         goods: await n(`SELECT COUNT(*) AS n FROM chat_goods`),
-        reports: await n(`SELECT COUNT(*) AS n FROM chat_reports`),
         mentions: await n(`SELECT COUNT(*) AS n FROM chat_mentions`),
         fileParts: files,
       });

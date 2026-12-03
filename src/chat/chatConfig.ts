@@ -25,12 +25,7 @@ export const CHAT = {
   userFilesPerDay: 10,
   userBytesPerDay: 20 * MB,
   allBytesPerDay: 100 * MB,
-  /** 通報：1人1日の回数・消すまでの人数 */
-  reportsPerDay: 3,
-  reportsToDelete: 3,
-  /** 「消すまでの3人」に数えるのは、登録してから24時間たったアカウントの通報だけ（使い捨てのアカウントで消せないように） */
-  reporterMinAgeMs: 24 * 3600_000,
-  /** 送ってから消すまで */
+  /** 送ってから消すまで（メッセージが消えるのは、この時だけ。通報・自分で消す・直す は無い） */
   retentionDays: 30,
   /**
    * ファイルを置くデータベース（D1）：8つ（FILES0〜FILES7）を、4日ずつ順に使う（1つに最大 4日 × 100MB ＝ 400MB。無料プランは1つ 500MB まで）。
