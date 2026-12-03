@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chatChecks } from './chat-worker-checks.mjs';
+import { pushChecks } from './push-worker-checks.mjs';
 import { LOCAL_ADMIN_KEY as ADMIN, ORIGIN, api, connectLobby, newToken, pid, register, sleep, startWorker, until } from './worker-dev.mjs';
 
 const results = [];
@@ -582,6 +583,8 @@ try {
   }
   // チャット（企画者の指示）
   await chatChecks(B, check);
+  // チャットのプッシュ通知（企画者の指示）
+  await pushChecks(B, check);
 } catch (e) {
   check('とちゅうでエラー', false, e?.stack ?? String(e));
 } finally {

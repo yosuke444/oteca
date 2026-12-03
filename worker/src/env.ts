@@ -13,6 +13,17 @@ export type Env = {
   FILES5: D1Database;
   FILES6: D1Database;
   FILES7: D1Database;
+  /**
+   * チャットのプッシュ通知（企画者の指示）：VAPID の鍵。公開の鍵は VAPID_PUBLIC、秘密の鍵は VAPID_PRIVATE（wrangler secret put。手元は .dev.vars）。
+   * VAPID_SUBJECT は送り主の連絡先（https の URL か mailto:）。無ければプッシュ通知は送らない
+   */
+  VAPID_PUBLIC?: string;
+  VAPID_PRIVATE?: string;
+  VAPID_SUBJECT?: string;
+  /** 手元の確かめだけ：http://localhost の送り先を許す（1）・@c と @ID の間隔を短くする（ミリ秒） */
+  PUSH_ALLOW_LOCAL?: string;
+  PUSH_ALL_WINDOW_MS?: string;
+  PUSH_ID_WINDOW_MS?: string;
   /** 管理キー（wrangler secret put ADMIN_KEY） */
   ADMIN_KEY?: string;
   /** 1 の時だけ、読み書きした行数をレスポンスのヘッダーに付ける（負荷の見積もり用。ローカルだけ） */

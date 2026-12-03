@@ -543,6 +543,7 @@ export async function chatTestOp(c: ChatCtx, b: Record<string, unknown>, now: nu
         goods: await n(`SELECT COUNT(*) AS n FROM chat_goods`),
         mentions: await n(`SELECT COUNT(*) AS n FROM chat_mentions`),
         fileParts: files,
+        pushSubs: await n(`SELECT COUNT(*) AS n FROM push_subs`),
       });
     }
     case 'seed': {

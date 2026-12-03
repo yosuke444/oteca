@@ -14,6 +14,8 @@ import { tiltStyle } from '../../ui/rough/seed';
 import { EnterCodeDialog, MakeCodeDialog } from './TransferDialogs';
 import { LANGS, DICTS } from '../../i18n';
 import { useT } from '../../i18n/useT';
+import { disablePush, usePushOn } from '../../online/push';
+import { PushGuide, usePushStarter } from '../../ui/common/PushGuide';
 import './settings.css';
 
 const SPEEDS = [
@@ -127,6 +129,8 @@ export function SettingsScene() {
             ))}
           </div>
         </Row>
+        {/* チャットのプッシュ通知（企画者の指示）：オンは受け取りを始める（ここでブラウザの許可を聞く）・オフはサーバーの登録も消す */}
+        {features.ranking && <PushRow />}
       </RoughBox>
 
       <RoughBox seed="settings-right" className="settings-panel settings-panel--right" paper radius={8}>
@@ -269,6 +273,29 @@ function Volume({ id, value, onChange }: { id: string; value: number; onChange: 
       </RoughButton>
       <span className="volume__value num">{value}</span>
     </div>
+  );
+}
+
+function PushRow() {
+  const tr = useT();
+  const { save, update } = useSave();
+  const on = usePushOn();
+  const starter = usePushStarter();
+  return (
+    <Row id="push" label={tr.push.settingsLabel} note={starter.note ?? tr.push.settingsNote}>
+      <div className="settings-choice">
+        <RoughButton seed="push-on" className="settings-choice__btn" highlight={on} onClick={() => void starter.start()} data-testid="settings-push-on">
+          {tr.common.on}
+        </RoughButton>
+        <RoughButton seed="push-off" className="settings-choice__btn" highlight={!on} onClick={() => void disablePush(save, update)} data-testid="settings-push-off">
+          {tr.common.off}
+        </RoughButton>
+        <RoughButton seed="push-guide-btn" className="settings-push-guide" onClick={starter.openGuide} data-testid="settings-push-guide">
+          {tr.push.guideButton}
+        </RoughButton>
+      </div>
+      {starter.guide && <PushGuide onClose={starter.closeGuide} />}
+    </Row>
   );
 }
 

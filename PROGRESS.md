@@ -863,3 +863,11 @@
 - [x] チャットのルール（ChatScene の「チャットの ルール」ボタンとダイアログ・ことば chat.rules／rulesButton／rulesTitle）。テスト tests/chat.rules.test.ts（⑥）
 - [x] scripts/event-time-e2e.mjs：2枚目の付箋の確かめ（①〜④・文字が切れない・1枚目の文字にかからない）とスクショ event_sticky_*（縦向き 390×844 は横向きでメニューまで進めてから縦にする＝「よこむきにしてね」が出る）。2枚目は1枚目の右下のすみに少しかける位置にした
 - [x] scripts/chat-rules-e2e.mjs（⑤⑥・スクショ chat_*_rules_hira／kanji）。npm test 751・npm run build・npm run test:slow 44
+
+## チャットのプッシュ通知（企画者の指示。2026-12-04〜）
+
+- [x] 1. Worker：worker/src/webpush.ts（Web Push の暗号 RFC 8291・VAPID の JWT。WebCrypto だけ。送り先はプッシュのサービスだけ）・worker/src/push.ts（/push/key・subscribe・unsubscribe）・D1 の表 migrations/0007_push.sql（push_subs。1人いくつもの端末）・worker/src/pushQueue.ts（届け係 GiftHub の中の順番待ち：@c は全体10分に1回・1人1日3回、@ID は同じ人あて1分に1回にまとめる、本人と表に出している人には送らない、アラームで20こずつ、404・410 の登録を消す。通知の文は ja-hira・ja-kanji の push）。VAPID の鍵は scripts/vapid-keys.mjs（手元は worker/.dev.vars。コードと git に書かない）。テスト tests/push.crypto.test.ts・scripts/push-worker-checks.mjs（npm run test:worker。②③④⑤⑥⑧⑨）
+- [x] 2. 端末：public/sw.js（受け取りと押した時だけ。キャッシュしない）・public/manifest.webmanifest と public/icons（scripts/make-icons.mjs でタイトルのおてあげの絵から）・index.html に manifest と apple-touch-icon。src/online/push.ts（許可はボタンを押した時だけ・受け取るか／もう聞いたかは端末の localStorage・iPhone でホーム画面に追加していない時は説明）・src/ui/common/PushGuide.tsx（スマホのやり方・usePushStarter）・メニューの「チャットの つうちを うけとる？」（うける・あとで・うけない）・チャットの「つうちを うけとる」と「スマホで…ほうほう」・設定のオン／オフ・App（?open=chat と Service Worker の知らせでチャットへ・起動した時に登録を出し直す）。ことば ja-hira・ja-kanji の push。テスト tests/push.client.test.ts（⑪⑫）
+- [x] 3. 確かめ：scripts/push-e2e.mjs（A：①⑩⑪⑫・スクショ push_*、B：パソコンの Chrome で手元の Worker から本当に届く・⑦ 開いているタブがチャットへ・?open=chat でチャット）・tests/push.sw.test.ts（⑦ Service Worker の押した時の動き）。本当の通知を押すことは自動ではできないので、押した時の動きは Service Worker を動かして確かめた
+- [x] 4. 見積もり：worker/LOAD.md「チャットのプッシュ通知」。公開の時にやること：HANDOVER.md §18 の 9（VAPID の鍵を wrangler secret に）。SPEC の先頭
+- [x] 確かめ：npm test 765・npm run test:worker 205・npm run build・npm run test:slow 44・scripts/push-e2e.mjs 問題なし

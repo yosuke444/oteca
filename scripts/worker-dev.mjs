@@ -5,6 +5,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrateLocal } from '../worker/migrate-local.mjs';
+import { newVapidKeys } from './vapid-keys.mjs';
 
 const WORKER_DIR = fileURLToPath(new URL('../worker/', import.meta.url));
 /** 手元の Worker の管理キー（worker/.dev.vars の値。本物の管理キーとは別） */
@@ -13,6 +14,29 @@ export const LOCAL_ADMIN_KEY = 'local-admin-key';
 export const ORIGIN = 'http://localhost:5173';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** チャットのプッシュ通知の確かめ用：起動ごとに作る VAPID の鍵・手元の送り先（http://localhost）を許す・@ID の間隔を3秒に */
+export const PUSH_TEST_ID_WINDOW_MS = 3000;
+let vapid = null;
+export function testVapid() {
+  vapid ??= newVapidKeys();
+  return vapid;
+}
+function pushVars() {
+  const k = testVapid();
+  return [
+    '--var',
+    `VAPID_PUBLIC:${k.publicKey}`,
+    '--var',
+    `VAPID_PRIVATE:${k.privateKey}`,
+    '--var',
+    'VAPID_SUBJECT:https://yosuke444.github.io/oteca/',
+    '--var',
+    'PUSH_ALLOW_LOCAL:1',
+    '--var',
+    `PUSH_ID_WINDOW_MS:${PUSH_TEST_ID_WINDOW_MS}`,
+  ];
+}
 
 export async function startWorker(port = 8788) {
   const dir = join(WORKER_DIR, '.wrangler', `test-${process.pid}`);
@@ -24,7 +48,7 @@ export async function startWorker(port = 8788) {
     throw new Error(`D1 の表を作れませんでした
 ${e.message}`);
   }
-  const child = spawn('npx', ['wrangler', 'dev', '--test-scheduled', '--port', String(port), '--persist-to', dir, '--var', 'METRICS:1', '--var', 'GAME_VERSION_URL:', '--var', `ADMIN_KEY:${LOCAL_ADMIN_KEY}`], {
+  const child = spawn('npx', ['wrangler', 'dev', '--test-scheduled', '--port', String(port), '--persist-to', dir, '--var', 'METRICS:1', '--var', 'GAME_VERSION_URL:', '--var', `ADMIN_KEY:${LOCAL_ADMIN_KEY}`, ...pushVars()], {
     cwd: WORKER_DIR,
     shell: true,
     env: { ...process.env, CI: '1' },

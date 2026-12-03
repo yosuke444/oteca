@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
+import { PushQueue } from './pushQueue';
 
 /**
  * 届け係（v2.7。Durable Object・WebSocket の休止機能。SPEC §7 S20「ギフトトロフィあげ」）。
@@ -15,6 +16,14 @@ export const GIFT_LINKS_PER_USER = 3;
 export const GIFT_PING = '{"t":"gift"}';
 
 export class GiftHub extends DurableObject<Env> {
+  /** チャットのプッシュ通知の順番待ち（企画者の指示）。つないでいる人（表に出している人）には送らない */
+  private push = new PushQueue(this.ctx, this.env, (userId) => this.ctx.getWebSockets(userId).length > 0);
+
+  /** プッシュ通知を少しずつ送る（無料プランの1回の処理の上限に引っかからないように） */
+  async alarm(): Promise<void> {
+    await this.push.alarm(Date.now());
+  }
+
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/connect') {
@@ -57,7 +66,19 @@ export class GiftHub extends DurableObject<Env> {
         } catch {
           // 切れている：開き直した時に読める
         }
+      // @c・@ID：ゲームを閉じている人にはプッシュ通知（順番待ちに入れて、アラームで送る）
+      try {
+        const e = JSON.parse(text) as { t?: string; m?: { id: number; userId: string; name: string; all: boolean }; to?: string[] };
+        if (e.t === 'chat' && e.m && (e.m.all || e.to?.length)) await this.push.onChat(e.m, e.to ?? [], Date.now());
+      } catch (err) {
+        console.error(err);
+      }
       return Response.json({ sent });
+    }
+    if (url.pathname === '/push-test' && req.method === 'POST') {
+      // 確かめ用（手元だけ。index.ts の /admin/chat-test から）
+      const b = (await req.json().catch(() => ({}))) as { op?: string };
+      return Response.json(this.push.test(String(b.op ?? '')));
     }
     return new Response('not found', { status: 404 });
   }

@@ -10,6 +10,8 @@ import { useSave } from '../../state/SaveContext';
 import { OutdatedDialog, OutdatedGuard } from '../../ui/common/UpdateNotice';
 import { Dialog } from '../../ui/common/Dialog';
 import { isAdmin } from '../../online/adminApi';
+import { usePushOn } from '../../online/push';
+import { PushGuide, usePushStarter } from '../../ui/common/PushGuide';
 import { RoughBox } from '../../ui/rough/RoughBox';
 import { RoughButton } from '../../ui/rough/RoughButton';
 import { ChatComposer, type ChatErrorKey } from './ChatComposer';
@@ -49,6 +51,12 @@ export function ChatScene() {
   const [deleteOf, setDeleteOf] = useState<ChatMessage | null>(null);
   // チャットのルール（企画者の文。言語の設定で切りかえ。ひらがなの自動の変換は使わない）
   const [rulesOpen, setRulesOpen] = useState(false);
+  // プッシュ通知（企画者の指示）：いつでもここから受け取りを始められる。スマホのやり方の説明
+  const pushOn = usePushOn();
+  const pushStarter = usePushStarter();
+  useEffect(() => {
+    if (pushStarter.note) say(pushStarter.note);
+  }, [pushStarter.note]);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [threadRoot, setThreadRoot] = useState<HTMLDivElement | null>(null);
 
@@ -328,6 +336,13 @@ export function ChatScene() {
       <h1 className="chat-scene__title">
         <ChatBubbleIcon className="chat-scene__title-icon" /> {tr.chat.title}
       </h1>
+      <RoughButton seed="chat-push" className="chat-scene__push" highlight={!pushOn} onClick={() => void pushStarter.start()} data-testid="chat-push">
+        {pushOn ? tr.push.chatOn : tr.push.chatButton}
+      </RoughButton>
+      <RoughButton seed="chat-push-guide" className="chat-scene__push-guide" onClick={pushStarter.openGuide} data-testid="chat-push-guide">
+        {tr.push.guideButton}
+      </RoughButton>
+      {pushStarter.guide && <PushGuide onClose={pushStarter.closeGuide} />}
       <RoughButton seed="chat-rules" className="chat-scene__rules" onClick={() => setRulesOpen(true)} data-testid="chat-rules">
         {tr.chat.rulesButton}
       </RoughButton>

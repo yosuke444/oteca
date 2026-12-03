@@ -69,7 +69,7 @@ export function sha256Fallback(data: Uint8Array): Uint8Array {
 
 /** SHA-256。crypto.subtle があればそれを、無ければ予備を使う */
 export async function sha256(data: Uint8Array): Promise<Uint8Array> {
-  const subtle = globalThis.crypto?.subtle;
+  const subtle = (globalThis as { crypto?: Crypto }).crypto?.subtle;
   if (subtle) {
     try {
       return new Uint8Array(await subtle.digest('SHA-256', data as BufferSource));

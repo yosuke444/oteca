@@ -49,6 +49,7 @@ import { SpectateScene } from './scenes/Admin/SpectateScene';
 import { features } from './config/features';
 import { flushReports, syncRanking } from './online/rankingApi';
 import { startGiftLink } from './online/giftLink';
+import { syncPush } from './online/push';
 import { GiftArrival } from './scenes/Menu/GiftArrival';
 
 /**
@@ -146,8 +147,27 @@ export function App() {
   const giftUser = save.userIdRegistered && save.ranking.token ? `${save.userId}:${save.ranking.token}` : '';
   useEffect(() => {
     if (!features.ranking || !giftUser) return;
+    // チャットのプッシュ通知（企画者の指示）：オンの人は、この端末の登録を出し直す（言語の設定・送り先が変わっていても届くように）
+    void syncPush(saveRef.current, update);
     return startGiftLink({ getSave: () => saveRef.current, update });
   }, [giftUser]);
+  // プッシュ通知を押した（企画者の指示）：開いていたタブは Service Worker から知らせが来る。新しく開いた時は ?open=chat が付いている → チャットへ
+  useEffect(() => {
+    if (!features.ranking) return;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('open') === 'chat') {
+      q.delete('open');
+      const rest = q.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+      go('chat');
+    }
+    const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+    const onMsg = (e: MessageEvent) => {
+      if ((e.data as { t?: string } | null)?.t === 'open-chat') go('chat');
+    };
+    sw?.addEventListener('message', onMsg);
+    return () => sw?.removeEventListener('message', onMsg);
+  }, [go]);
   // 送れなかった報告が増えた（レート対戦が終わった）：すぐ送る。送れなければ次に開いた時・次の試合の後
   useEffect(() => {
     if (features.ranking && save.ranking.unsent.length) void flushReports(() => saveRef.current, update);

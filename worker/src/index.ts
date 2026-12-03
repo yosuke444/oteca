@@ -8,6 +8,7 @@ import { sameText, sha256Hex } from './util';
 import { isUserId } from '../../src/save/userId';
 import { RATING } from '../../src/config/rating';
 import { chatAdminDelete, chatCleanup, chatRoute, chatTestOp } from './chat';
+import { pushRoute } from './push';
 import { ADMIN_MENU_PATHS, ackMailbox, adminLog, adminLogin, adminRoute, checkAdmin, mailbox, suspendedUntil } from './admin';
 
 export { Matchmaker } from './matchmaker';
@@ -132,6 +133,10 @@ async function route(req: Request, c: Ctx): Promise<Response> {
   const url = new URL(req.url);
   const now = Date.now();
   const p = url.pathname;
+
+  // チャットのプッシュ通知の受け取りの登録（企画者の指示）
+  const push = await pushRoute(p, req, c, c.env, now);
+  if (push) return push;
 
   // チャット（企画者の指示）
   const chat = await chatRoute(p, req, c, url, now);
@@ -332,6 +337,7 @@ async function route(req: Request, c: Ctx): Promise<Response> {
       case '/admin/chat-test': {
         // 確かめ用（手元の Worker で METRICS=1 の時と、管理キーの時だけ。本番では使えない：全部を消す・たくさん入れる操作があるので）
         if (c.env.METRICS !== '1' || !req.headers.get('x-admin-key')) return json({ error: 'not found' }, 404);
+        if (b.op === 'push') return c.giftHub('/push-test', { method: 'POST', body: JSON.stringify({ op: b.sub }) });
         return chatTestOp(c, b, now);
       }
       case '/admin/hide-name': {

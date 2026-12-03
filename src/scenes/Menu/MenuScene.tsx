@@ -3,6 +3,8 @@ import { useServerTime } from '../../online/serverClock';
 import { refreshChatUnread, useChatUnread } from '../../chat/chatBus';
 import { giftLinkOpen } from '../../online/giftLink';
 import { ChatBubbleIcon } from '../Chat/ChatScene';
+import { pushAskedLater, pushPermission, readPushPref, setPushAsked, setPushLater, shouldAskPush } from '../../online/push';
+import { PushGuide, usePushStarter } from '../../ui/common/PushGuide';
 import { useEffect, useRef, useState } from 'react';
 import { UpdateNote, useOnlineGate } from '../../ui/common/UpdateNotice';
 import { checkForUpdate } from '../../update/update';
@@ -101,6 +103,9 @@ export function MenuScene() {
   const [rateNotice, setRateNotice] = useState(() => peekPendingNotice());
   // 前のフレンド対戦が とちゅうで終わって負けになった（v2.4。1回だけ）
   const [friendNotice, setFriendNotice] = useState(() => peekFriendNotice());
+  // チャットのプッシュ通知（企画者の指示）：メニューが出た時に「チャットの つうちを うけとる？」（ブラウザの許可は「うける」を押した時だけ聞く）
+  const [pushAsk, setPushAsk] = useState(() => features.ranking && shouldAskPush(readPushPref(), pushPermission(), pushAskedLater()));
+  const pushStarter = usePushStarter();
   useEffect(() => {
     if (sandbox) return;
     clearPendingNotice();
@@ -381,6 +386,57 @@ export function MenuScene() {
           {friendNotice && <p data-testid="friend-notice">{tr.online.pendingLostFriend}</p>}
         </Dialog>
       )}
+
+      {/* チャットの つうちを うけとる？（企画者の指示。「あとで」は次に開いた時にまた聞く。「うける」「うけない」は もう聞かない） */}
+      {pushAsk && save.updateNoticeSeen && save.tutorial.done && !rateNotice && !friendNotice && !carry && !superFix && (
+        <Dialog
+          seed="push-ask"
+          title={tr.push.askTitle}
+          onClose={() => {
+            setPushLater();
+            setPushAsk(false);
+          }}
+          actions={
+            <>
+              <RoughButton
+                seed="push-ask-no"
+                onClick={() => {
+                  setPushAsked('no');
+                  setPushAsk(false);
+                }}
+                data-testid="push-ask-no"
+              >
+                {tr.push.no}
+              </RoughButton>
+              <RoughButton
+                seed="push-ask-later"
+                onClick={() => {
+                  setPushLater();
+                  setPushAsk(false);
+                }}
+                data-testid="push-ask-later"
+              >
+                {tr.push.later}
+              </RoughButton>
+              <RoughButton
+                seed="push-ask-yes"
+                highlight
+                onClick={() => {
+                  setPushAsked('yes');
+                  setPushAsk(false);
+                  void pushStarter.start();
+                }}
+                data-testid="push-ask-yes"
+              >
+                {tr.push.yes}
+              </RoughButton>
+            </>
+          }
+        >
+          {tr.push.askText}
+        </Dialog>
+      )}
+      {pushStarter.guide && <PushGuide onClose={pushStarter.closeGuide} />}
 
       {/* 選んでいたデッキがスーパー2枚以上で、ほかに使えるデッキも無い（v2.4。起動するたびに1回） */}
       {superFix && save.updateNoticeSeen && !rateNotice && !friendNotice && !carry && (

@@ -27,6 +27,25 @@
   height: 60px;
   font-size: 24px;
 }
+/* プッシュ通知（企画者の指示）：受け取りを始める・スマホのやり方 */
+.chat-scene__push {
+  position: absolute;
+  left: 318px;
+  top: 26px;
+  width: 200px;
+  height: 52px;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.chat-scene__push-guide {
+  position: absolute;
+  left: 528px;
+  top: 26px;
+  width: 292px;
+  height: 52px;
+  font-size: 15px;
+  white-space: nowrap;
+}
 .chat-scene__rules {
   position: absolute;
   right: 214px;
