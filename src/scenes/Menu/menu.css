@@ -309,6 +309,18 @@ html[data-reduce-fx] .menu-scene__event {
 .menu-scene__event.is-before:hover .menu-scene__event-note {
   outline: none;
 }
+/* 開催中だけの2枚目の付箋：1枚目の右下の すみに少しかけて貼る（1枚目の文字にはかからない） */
+.menu-scene__event-touch {
+  position: absolute;
+  right: -18px;
+  top: calc(100% - 16px);
+  padding: 6px 16px 5px;
+}
+.menu-scene__event-touch-text {
+  font-size: 22px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
 .menu-scene__event-when {
   font-size: 24px;
   line-height: 1.3;

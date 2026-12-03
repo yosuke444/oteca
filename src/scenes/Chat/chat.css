@@ -27,6 +27,28 @@
   height: 60px;
   font-size: 24px;
 }
+.chat-scene__rules {
+  position: absolute;
+  right: 214px;
+  top: 22px;
+  width: 230px;
+  height: 60px;
+  font-size: 22px;
+  white-space: nowrap;
+}
+/* チャットのルール（ダイアログの中） */
+.chat-rules {
+  text-align: left;
+  font-size: 20px;
+  line-height: 1.45;
+}
+.chat-rules p {
+  margin: 0 0 4px;
+}
+.chat-rules__item {
+  padding-left: 1em;
+  color: var(--pen-red);
+}
 .chat-scene__lite {
   position: absolute;
   left: 320px;

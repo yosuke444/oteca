@@ -97,19 +97,22 @@ for (const size of SIZES) {
   await go(page, 'menu');
   await page.locator('.stage .menu-scene').first().waitFor();
   check((await phase(page)) === 'before', `${tag} ⑤ はじまる10秒前なのに ${await phase(page)}`);
+  check((await page.getByTestId('menu-event-touch').count()) === 0, `${tag} 2枚目② 開始前は2枚目の付箋が出ない`);
   await page.waitForFunction(() => document.querySelector('[data-testid="menu-event"]')?.getAttribute('data-phase') === 'open', null, { timeout: 15000 }).catch(() => {});
   check((await phase(page)) === 'open', `${tag} ⑤② 開始の時刻をまたいでも開催中にならない：${await phase(page)}`);
+  check((await page.getByTestId('menu-event-touch').count()) === 1, `${tag} 2枚目①④ メニューを開いたまま開始の時刻をまたぐと2枚目の付箋が出る`);
   await page.screenshot({ path: `screenshots/event_time_${tag}_open.png` });
-  await page.getByTestId('menu-event').click({ force: true });
+  // 2枚目③ 2枚目の付箋を押してもイベントが開く（はねる動きがあるので force で押す）
+  await page.getByTestId('menu-event-touch').click({ force: true });
   const opened = await page.locator('.stage [data-testid="event-scene"]').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
-  check(opened, `${tag} ② 開始の後に押しても開かない`);
+  check(opened, `${tag} ② 2枚目③ 開始の後に2枚目の付箋を押しても開かない`);
   await go(page, 'debug');
   await page.getByTestId('debug-event-ending').click();
   await go(page, 'menu');
   await page.locator('.stage .menu-scene').first().waitFor();
   check((await phase(page)) === 'open', `${tag} ⑤ おわる10秒前なのに ${await phase(page)}`);
   await page.waitForFunction(() => !document.querySelector('[data-testid="menu-event"]'), null, { timeout: 15000 }).catch(() => {});
-  check((await page.getByTestId('menu-event').count()) === 0, `${tag} ⑤③ 終了の時刻をまたいでも付箋が消えない`);
+  check((await page.getByTestId('menu-event').count()) === 0 && (await page.getByTestId('menu-event-touch').count()) === 0, `${tag} ⑤③ 2枚目② 終了の時刻をまたいでも付箋が消えない`);
   await page.screenshot({ path: `screenshots/event_time_${tag}_after.png` });
   // もどす：今日（開始前）
   await go(page, 'debug');
@@ -120,6 +123,36 @@ for (const size of SIZES) {
   const errs = errors.filter((e) => !/favicon|ERR_CONNECTION|Failed to load resource/.test(e));
   if (errs.length) problems.push(`${tag} ⑤ エラー：${errs.slice(0, 3).join(' / ')}`);
   await page.context().close();
+}
+
+// 2枚目の付箋（企画者の指示）：開始前・開催中・終了後のメニューを 1280×720・844×390・390×844 で（デバッグの時刻の道具でずらす）
+for (const size of [...SIZES, { name: '390x844', width: 390, height: 844 }]) {
+  const tag = size.name;
+  for (const lang of ['hira', 'kanji']) {
+    const { page } = await start(size, { lang });
+    for (const [ph, at] of [['before', START - 3600e3], ['open', START + 3600e3], ['after', Date.parse('2026-12-11T15:30:00+09:00') + 3600e3]]) {
+      await page.evaluate(async (at) => (await import('/src/online/serverClock.ts')).setDebugNow(at), at);
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `screenshots/event_sticky_${tag}_${lang}_${ph}.png` });
+      const n = await page.getByTestId('menu-event-touch').count();
+      check(n === (ph === 'open' ? 1 : 0), `${tag} ${lang} ${ph}：2枚目の付箋は開催中だけ（${n}）`);
+      if (ph !== 'open' || size.width < size.height) continue;
+      // 2枚が重なっても：2枚目の文字が切れていない・画面の中・1枚目の文字（見出しと説明）にかからない
+      const r = await page.evaluate(() => {
+        const box = (el) => el.getBoundingClientRect();
+        const stage = box(document.querySelector('.stage'));
+        const t = document.querySelector('[data-testid="menu-event-touch"]');
+        const tb = box(t);
+        const note2 = box(t.closest('.menu-scene__event-touch'));
+        const hit = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+        const texts = [...document.querySelectorAll('.menu-scene__event-title, .menu-scene__event-text')].map(box);
+        const inside = (a, o) => a.left >= o.left - 1 && a.right <= o.right + 1 && a.top >= o.top - 1 && a.bottom <= o.bottom + 1;
+        return { text: t.textContent, overflow: t.scrollWidth > t.clientWidth + 1, inNote: inside(tb, note2), inStage: inside(note2, stage), covers: texts.some((x) => hit(note2, x)) };
+      });
+      check(r.text === (lang === 'hira' ? 'タッチして あそべるよ！' : 'タッチして遊べるよ！') && !r.overflow && r.inNote && r.inStage && !r.covers, `${tag} ${lang} 2枚目の付箋の文字が切れている・はみ出している・1枚目の文字にかかっている：${JSON.stringify(r)}`);
+    }
+    await page.context().close();
+  }
 }
 
 // 公開用ビルドの代わりに：?debug=1 が無い時は、デバッグの時刻の道具は使えない

@@ -281,6 +281,14 @@ export function MenuScene() {
               <span className="menu-scene__event-text">{tr.event.popText}</span>
             )}
           </Sticky>
+          {/* 開催中だけ：もう1枚の付箋を少しずらして重ねる（同じボタンの中なので、押してもイベントが開く。1枚目の文字は隠さない） */}
+          {evPhase === 'open' && (
+            <Sticky seed="menu-event-touch" color="yellow" angle={5} className="menu-scene__event-touch">
+              <span className="menu-scene__event-touch-text red-pen" data-testid="menu-event-touch">
+                {tr.event.touchToPlay}
+              </span>
+            </Sticky>
+          )}
         </button>
       )}
 

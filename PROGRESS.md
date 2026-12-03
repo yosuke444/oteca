@@ -856,3 +856,10 @@
 - [x] 道具：kuromoji 0.1.2（Apache-2.0）＋ mecab-ipadic-2.7.0-20070801（NAIST のライセンス）。辞書は node_modules/kuromoji/dict を vite.config.ts の kanaDict で /dict/kuromoji/ に出す（git に入れない。ビルドで dist に写す。NOTICE.md・LICENSE もいっしょ）。kuromoji の読みこみ部分（path・XHR を使う）は使わず、組み立ての部品（Tokenizer・DynamicDictionaries）だけを使う
 - [x] テスト：tests/chat.kana.test.ts（①②③）・scripts/chat-kana-e2e.mjs（①②③④⑤・日本語モード／チャットを開かない人は辞書を読まない・大きさと速さ・スクショ chat_kana_*）・読みの一覧 scripts/kana-check.mjs → docs/chat-kana-yomi.md（52文のうち まちがい10）
 - [x] 確かめ：npm test 748・npm run build（kuromoji は Web Worker の中だけ 28KB・辞書 dist/dict/kuromoji 18MB）・npm run test:slow 44（1回目は画面のはみ出しの確かめが開発サーバーの起動待ちで時間切れ。残っていた開発サーバーを止めて、もう1回全部動かして通過）・scripts/chat-kana-e2e.mjs 問題なし
+
+## イベントの2枚目の付箋・チャットのルール（企画者の指示。途中：2026-12-03）
+
+- [x] 開催中だけ2枚目の付箋（MenuScene・menu.css の .menu-scene__event-touch・ことば event.touchToPlay）。1枚目と同じボタンの中なので押すとイベントが開く
+- [x] チャットのルール（ChatScene の「チャットの ルール」ボタンとダイアログ・ことば chat.rules／rulesButton／rulesTitle）。テスト tests/chat.rules.test.ts（⑥）
+- [ ] scripts/event-time-e2e.mjs に足した 390×844 のスクショの所：縦向きは「よこむきにしてね」が重なり、start() の menu-scene を待つ所で止まる → 縦向きは待たずにスクショだけにする
+- [ ] チャットのルールのスクショ（両方の言語・3つの大きさ）・npm test・npm run test:slow・npm run build → コミット

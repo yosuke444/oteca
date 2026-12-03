@@ -47,6 +47,8 @@ export function ChatScene() {
   // 管理者か（画面を開いた時に決める。消せるかどうかは Worker が管理の合言葉で決める）
   const [admin] = useState(isAdmin);
   const [deleteOf, setDeleteOf] = useState<ChatMessage | null>(null);
+  // チャットのルール（企画者の文。言語の設定で切りかえ。ひらがなの自動の変換は使わない）
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [threadRoot, setThreadRoot] = useState<HTMLDivElement | null>(null);
 
@@ -326,6 +328,9 @@ export function ChatScene() {
       <h1 className="chat-scene__title">
         <ChatBubbleIcon className="chat-scene__title-icon" /> {tr.chat.title}
       </h1>
+      <RoughButton seed="chat-rules" className="chat-scene__rules" onClick={() => setRulesOpen(true)} data-testid="chat-rules">
+        {tr.chat.rulesButton}
+      </RoughButton>
       <RoughButton seed="chat-back" className="chat-scene__back" onClick={() => go('menu')}>
         {tr.common.back}
       </RoughButton>
@@ -390,6 +395,26 @@ export function ChatScene() {
         </div>
       )}
 
+      {rulesOpen && (
+        <Dialog
+          seed="chat-rules"
+          title={tr.chat.rulesTitle}
+          onClose={() => setRulesOpen(false)}
+          actions={
+            <RoughButton seed="chat-rules-close" highlight onClick={() => setRulesOpen(false)} data-testid="chat-rules-close">
+              {tr.common.close}
+            </RoughButton>
+          }
+        >
+          <div className="chat-rules" data-testid="chat-rules-text">
+            {tr.chat.rules.map((line, i) => (
+              <p key={i} className={line.charCodeAt(0) === 0x30fb ? 'chat-rules__item' : 'chat-rules__line'}>
+                {line}
+              </p>
+            ))}
+          </div>
+        </Dialog>
+      )}
       {deleteOf && (
         <Dialog
           seed="chat-admin-delete"
