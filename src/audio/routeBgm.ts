@@ -17,6 +17,7 @@ export const ROUTE_BGM: Record<RouteId, BgmKey | null | undefined> = {
   online: 'bgm_lobby',
   trade: 'bgm_deck', // カードトレードも 設定・デッキ編集と同じ曲（v2.3）
   ranking: 'bgm_title',
+  chat: 'bgm_lobby', // チャット（企画者の指示）は バトルの待ち時間の曲
   rate: 'bgm_lobby',
   admin: 'bgm_deck',
   spectate: 'bgm_lobby',

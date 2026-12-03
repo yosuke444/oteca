@@ -25,6 +25,8 @@ export type RouteId =
   | 'online'
   | 'trade'
   | 'ranking'
+  /** チャット（企画者の指示） */
+  | 'chat'
   | 'rate'
   /** 管理者メニュー（v2.0-J。S20） */
   | 'admin'

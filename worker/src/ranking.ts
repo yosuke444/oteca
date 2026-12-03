@@ -29,7 +29,7 @@ export type PlayerRow = {
 };
 
 /** D1 のうち、使う所だけ（ゲームのテストからも型を確かめられるように） */
-type D1Meta = { rows_read?: number; rows_written?: number; changes?: number };
+type D1Meta = { rows_read?: number; rows_written?: number; changes?: number; last_row_id?: number };
 type D1Stmt = { bind(...values: unknown[]): D1Stmt; all<T>(): Promise<{ results: T[]; meta: D1Meta }>; run(): Promise<{ meta: D1Meta }> };
 type D1Like = { prepare(q: string): D1Stmt; batch(stmts: D1Stmt[]): Promise<{ meta: D1Meta }[]> };
 

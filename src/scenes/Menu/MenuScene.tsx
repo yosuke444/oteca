@@ -1,5 +1,8 @@
 import { EVENT, eventOpen, eventPhase, jstParts } from '../../event/event';
 import { useServerTime } from '../../online/serverClock';
+import { refreshChatUnread, useChatUnread } from '../../chat/chatBus';
+import { giftLinkOpen } from '../../online/giftLink';
+import { ChatBubbleIcon } from '../Chat/ChatScene';
 import { useEffect, useRef, useState } from 'react';
 import { UpdateNote, useOnlineGate } from '../../ui/common/UpdateNotice';
 import { checkForUpdate } from '../../update/update';
@@ -57,6 +60,11 @@ export function MenuScene() {
   const tr = useT();
   // 特別対戦イベントの 開始前・開催中・終了後（サーバーの時刻。開いたままでも時刻が来たら切りかわる）
   const evPhase = useServerTime((now) => eventPhase(now));
+  // チャットの知らせの数（届け係につながっていない間は、メニューに来た時にサーバーに聞く。1分に1回まで）
+  const chatUnread = useChatUnread();
+  useEffect(() => {
+    if (features.ranking && save.userIdRegistered && save.ranking.token && !giftLinkOpen()) void refreshChatUnread({ userId: save.userId, token: save.ranking.token });
+  }, []);
   // 🔒 じゅんびちゅう のふせんを揺らす合図（押した回数）
   const [shake, setShake] = useState<Record<LockedId, number>>({ story: 0, gacha: 0, trade: 0, ranking: 0 });
 
@@ -273,6 +281,19 @@ export function MenuScene() {
               <span className="menu-scene__event-text">{tr.event.popText}</span>
             )}
           </Sticky>
+        </button>
+      )}
+
+      {/* チャット（企画者の指示）：吹き出しに「チャット」。@c・自分あての知らせの数の印。古い版は入れない（オンライン対戦と同じ） */}
+      {features.ranking && (
+        <button type="button" className="menu-scene__chat" onClick={() => onlineGate.gate(() => go('chat'))} data-testid="menu-chat">
+          <ChatBubbleIcon className="menu-scene__chat-icon" stretch />
+          <span className="menu-scene__chat-label">{tr.menu.chat}</span>
+          {chatUnread > 0 && (
+            <span className="menu-scene__chat-badge" data-testid="menu-chat-badge">
+              {chatUnread >= 99 ? '99+' : chatUnread}
+            </span>
+          )}
         </button>
       )}
 

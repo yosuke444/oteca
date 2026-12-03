@@ -4,6 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { migrateLocal } from '../worker/migrate-local.mjs';
 
 const WORKER_DIR = fileURLToPath(new URL('../worker/', import.meta.url));
 /** 手元の Worker の管理キー（worker/.dev.vars の値。本物の管理キーとは別） */
@@ -16,13 +17,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function startWorker(port = 8788) {
   const dir = join(WORKER_DIR, '.wrangler', `test-${process.pid}`);
   rmSync(dir, { recursive: true, force: true });
-  const mig = spawnSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'oteca-ranking', '--local', '--persist-to', dir], {
-    cwd: WORKER_DIR,
-    shell: true,
-    encoding: 'utf8',
-    env: { ...process.env, CI: '1' },
-  });
-  if (mig.status !== 0) throw new Error(`D1 の表を作れませんでした\n${mig.stdout}\n${mig.stderr}`);
+  // ランキングと、チャットのファイルのデータベース8つ（worker/migrate-local.mjs）
+  try {
+    migrateLocal(['--persist-to', dir]);
+  } catch (e) {
+    throw new Error(`D1 の表を作れませんでした
+${e.message}`);
+  }
   const child = spawn('npx', ['wrangler', 'dev', '--test-scheduled', '--port', String(port), '--persist-to', dir, '--var', 'METRICS:1', '--var', 'GAME_VERSION_URL:', '--var', `ADMIN_KEY:${LOCAL_ADMIN_KEY}`], {
     cwd: WORKER_DIR,
     shell: true,

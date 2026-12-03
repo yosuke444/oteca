@@ -809,3 +809,13 @@
 - [x] ?debug=1 のデバッグ画面に「イベントの じこく」（はじまる 10びょう まえ・おわる 10びょう まえ・おわった あと・もどす）。開発サーバーだけ（公開用ビルドでは使えない）
 - [x] イベントの画面・リザルトは日時を見ない（途中で終了の時刻になっても、そのまま挑める・勝てば3袋）＝今の作りのまま
 - [x] 確かめ：tests/event.time.test.ts（ET01〜ET03）・scripts/event-time-e2e.mjs（Playwright：開始前の付箋 1280×720・844×390・ひらがな・漢字、端末の時計を進めても開始前、開いたまま開始・終了をまたぐ）・npm run test:worker（/time）
+
+## チャット（企画者の指示。update-next。1つ終わるごとに記録）
+
+- [x] 1. 端末と Worker が同じに使う決まり：src/chat/chatConfig.ts（150字・10秒・ファイルの上限・1日の区切り＝デイリーと同じ時刻・ファイルのデータベース8つを4日ずつ）、src/chat/ngword.ts と src/data/ngwords.json（NG ワード。ひらがな・カタカナ・全角・半角・空白・記号をそろえて比べる）、src/chat/fileType.ts（種類は先頭のバイトで）、src/chat/chatText.ts（URL は http・https だけ・@c・@ID）。テスト tests/chat.logic.test.ts（C01〜C05）
+- [x] 2. Worker：D1 の表（migrations/0006_chat.sql）、ファイル専用のデータベース8つ（oteca-chat-files-0〜7・migrations-files。手元は仮の id。worker/migrate-local.mjs で9つに表を作る）、worker/src/chat.ts（/chat/list・unread・seen・post・good・report・file。古い版は426・停止中は書けない・名前とIDはサーバーの登録から・10秒と量の上限は条件つきの書き込みで同時でも1回・ファイルは900,000バイトずつ・nosniff）、届け係（GiftHub）の /chat で全員に送る、Cron で30日たったものを消す、確かめ用 /admin/chat-test（管理キーだけ）。確かめ：scripts/chat-worker-checks.mjs（npm run test:worker の中。①〜⑭・無料枠のしかけ）
+- [x] 3. 画面：メニューに吹き出しの「チャット」ボタン（知らせの数の印。古い版は入れない）、src/scenes/Chat（ChatScene・ChatMessageView・ChatComposer・chat.css。BGM は bgm_lobby）、src/online/chatApi.ts、src/chat/chatBus.ts（届け係で届いたものを画面と印に配る。起動した時に閉じていた間の数を聞く）、src/chat/prepareFile.ts（jpg・png は 1280px・1MB に縮める）、ことばは ja-hira・ja-kanji の chat。テスト tests/chat.bus.test.ts（CB01）
+- [x] 4. 確かめ：scripts/chat-e2e.mjs（Playwright。手元の Worker を別に起動。2つのタブ＝別の人でリアルタイム・知らせの印・ファイル・返信欄・消えたメッセージ・1000件の速さ・1280×720 と 844×390 のスクショ）
+- [x] 5. 1日の使用量の見積もり：worker/LOAD.md の「チャット」（scripts/chat-load.mjs で1回ごとに測った）。30日で消す処理は、古い方だけを読む（表の全部を読まない）ように直した
+- [x] 6. 公開の時にやること：HANDOVER.md §18（手元だけ）。SPEC の先頭にチャットの変更点
+- [x] 7. サブエージェントのレビューで直した所：通報で消すのに数えるのは登録して24時間たったアカウントだけ・大きすぎる送りものは中身を読む前に断る・確かめ用の /admin/chat-test は手元（METRICS=1）だけ・無料枠のしかけを投稿8,000件／開く10,000回に下げた・自分の返信の数が2つ増える・1ページ目が短い時に古い方を読めない・裏に回っていた間の知らせの数（つなぎ直した時に聞く）・返信欄の after の並び・ImageBitmap を閉じる

@@ -161,16 +161,18 @@
 .menu-scene__deck { top: 400px; }
 .menu-scene__rules { left: 830px; top: 420px; width: 380px; height: 84px; font-size: 28px; }
 .menu-scene__debug {
-  left: 580px;
-  top: 530px;
-  width: 174px;
-  height: 80px;
-  font-size: 23px;
+  /* チャットのボタン（左）の右に、縦に2つ */
+  left: 800px;
+  top: 522px;
+  width: 150px;
+  height: 70px;
+  font-size: 20px;
   color: var(--pen-red);
 }
 /* ?debug=1 の時だけ：こうかおん テスト（SPEC §10-4） */
 .menu-scene__soundtest {
-  left: 766px;
+  left: 800px;
+  top: 602px;
 }
 
 /* 落書き */
@@ -311,4 +313,54 @@ html[data-reduce-fx] .menu-scene__event {
   font-size: 24px;
   line-height: 1.3;
   white-space: nowrap;
+}
+
+/* メニューのチャットのボタン（吹き出しに「チャット」の字。知らせの印） */
+.menu-scene__chat {
+  position: absolute;
+  left: 580px;
+  top: 526px;
+  width: 200px;
+  height: 104px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.menu-scene__chat-icon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.menu-scene__chat:hover .menu-scene__chat-icon path:first-child,
+.menu-scene__chat:focus-visible .menu-scene__chat-icon path:first-child {
+  fill: var(--marker-yellow);
+}
+.menu-scene__chat-label {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 22px;
+  text-align: center;
+  font-size: 30px;
+  white-space: nowrap;
+}
+.menu-scene__chat-badge {
+  position: absolute;
+  right: 6px;
+  top: -6px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 18px;
+  background: var(--pen-red);
+  color: var(--paper);
+  font-family: var(--font-num);
+  font-size: 22px;
+  line-height: 36px;
+  text-align: center;
+  border: 2px solid var(--paper);
 }

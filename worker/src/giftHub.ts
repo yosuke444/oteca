@@ -6,6 +6,7 @@ import type { Env } from './env';
  * ゲームを開いている人と1本つないだままにし、管理画面でトロフィあげを渡した瞬間に「とどいたよ」とだけ知らせる。
  * つないで待っている間は何も送らない（休止して眠る。無料枠の時間・回数を使わない）。
  * 中身（どのトロフィーか）は送らない：知らせを受けた端末が郵便受け（/mailbox）を確かめる。1つだけ作る（名前 'hub'）
+ * チャット（企画者の指示）：新しいメッセージ・消したメッセージも、ここから全員に送る（/chat）
  */
 
 /** 1人がつないでおける数（タブ・端末。多い時は古い方を切る） */
@@ -41,6 +42,20 @@ export class GiftHub extends DurableObject<Env> {
           } catch {
             // 切れている：次に開いた時に郵便受けで受け取る
           }
+        }
+      return Response.json({ sent });
+    }
+    if (url.pathname === '/chat' && req.method === 'POST') {
+      // チャット（企画者の指示）：新しいメッセージ・消したメッセージを、つないでいる全員へ（送る方の回数は無料枠に数えない）
+      const text = await req.text();
+      if (text.length > 16_000) return new Response('too large', { status: 413 });
+      let sent = 0;
+      for (const ws of this.ctx.getWebSockets())
+        try {
+          ws.send(text);
+          sent += 1;
+        } catch {
+          // 切れている：開き直した時に読める
         }
       return Response.json({ sent });
     }

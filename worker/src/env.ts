@@ -4,6 +4,15 @@ export type Env = {
   MATCHMAKER: DurableObjectNamespace;
   /** 届け係（v2.7。トロフィあげを渡した瞬間に知らせる） */
   GIFT_HUB: DurableObjectNamespace;
+  /** チャットのファイル（D1 のファイル専用のデータベース8つ。送った日で4日ずつ順に使う） */
+  FILES0: D1Database;
+  FILES1: D1Database;
+  FILES2: D1Database;
+  FILES3: D1Database;
+  FILES4: D1Database;
+  FILES5: D1Database;
+  FILES6: D1Database;
+  FILES7: D1Database;
   /** 管理キー（wrangler secret put ADMIN_KEY） */
   ADMIN_KEY?: string;
   /** 1 の時だけ、読み書きした行数をレスポンスのヘッダーに付ける（負荷の見積もり用。ローカルだけ） */

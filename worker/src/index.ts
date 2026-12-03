@@ -7,6 +7,7 @@ import { Db, type PlayerRow, rerank, writeSnapshot } from './ranking';
 import { sameText, sha256Hex } from './util';
 import { isUserId } from '../../src/save/userId';
 import { RATING } from '../../src/config/rating';
+import { chatCleanup, chatRoute, chatTestOp } from './chat';
 import { ADMIN_MENU_PATHS, ackMailbox, adminLogin, adminRoute, checkAdmin, mailbox, suspendedUntil } from './admin';
 
 export { Matchmaker } from './matchmaker';
@@ -50,7 +51,20 @@ class Ctx extends Db {
 
   /** 数えたもの（受付係の中で使った D1 もふくむ） */
   get count(): Count {
-    return { ...this.doCount, d1Read: this.read + this.doCount.d1Read, d1Written: this.written + this.doCount.d1Written };
+    const f = [...this.fileDbs.values()];
+    const sum = (k: 'read' | 'written') => f.reduce((t, d) => t + d[k], 0);
+    return { ...this.doCount, d1Read: this.read + this.doCount.d1Read + sum('read'), d1Written: this.written + this.doCount.d1Written + sum('written') };
+  }
+
+  private fileDbs = new Map<number, Db>();
+  /** チャットのファイルのデータベース（0〜7） */
+  files(n: number): Db {
+    let d = this.fileDbs.get(n);
+    if (!d) {
+      d = new Db((this.env as unknown as Record<string, D1Database>)[`FILES${n}`]);
+      this.fileDbs.set(n, d);
+    }
+    return d;
   }
 
   /** 届け係（1つだけ。v2.7）へ */
@@ -118,6 +132,10 @@ async function route(req: Request, c: Ctx): Promise<Response> {
   const url = new URL(req.url);
   const now = Date.now();
   const p = url.pathname;
+
+  // チャット（企画者の指示）
+  const chat = await chatRoute(p, req, c, url, now);
+  if (chat) return chat;
 
   // 待合所（WebSocket）：token で本人を確かめてから受付係へ（他人のユーザーID で並べないように）
   if (p === '/lobby') {
@@ -308,6 +326,11 @@ async function route(req: Request, c: Ctx): Promise<Response> {
     }
     if (done) return done;
     switch (p) {
+      case '/admin/chat-test': {
+        // 確かめ用（手元の Worker で METRICS=1 の時と、管理キーの時だけ。本番では使えない：全部を消す・たくさん入れる操作があるので）
+        if (c.env.METRICS !== '1' || !req.headers.get('x-admin-key')) return json({ error: 'not found' }, 404);
+        return chatTestOp(c, b, now);
+      }
       case '/admin/hide-name': {
         // 不適切な名前を「ななし」にする（hidden: false で戻す）。次の まとめ処理で一覧にも反映。すぐ一覧を作り直す
         if (!isId(b.userId)) return json({ error: 'bad' }, 400);
@@ -443,6 +466,8 @@ export default {
     // まとめ処理は受付係の中で（Worker は待つだけ。CPU 時間をほとんど使わない）
     // 予定の更新：その回が もう済んでいれば何もしない（受付係の目覚ましが先に動いた時など。v2.7）
     ctx.waitUntil(batchViaLobby(new Ctx(env), Date.now(), true).then(() => undefined));
+    // チャット：送ってから30日たったものを消す（返信・グッド・通報の記録・ファイルごと）
+    ctx.waitUntil(chatCleanup(new Ctx(env), Date.now()).then(() => undefined, (e) => console.error(e)));
   },
 };
 

@@ -1,6 +1,7 @@
 import { apiBase } from '../config/api';
 import type { SaveData } from '../save/saveData';
 import { checkMailbox } from './mailbox';
+import { chatReceive, refreshChatUnread } from '../chat/chatBus';
 
 /**
  * トロフィあげを すぐ受け取る（v2.7。SPEC §7 S20）。
@@ -9,6 +10,7 @@ import { checkMailbox } from './mailbox';
  * - つないだ時も確かめる（閉じていた間・切れていた間に届いた物）。切れたら自動でつなぎ直す（失敗が続くほど間を空ける）。
  * - タブが裏に回ったら切る。表に戻ったら つなぎ直して確かめる。
  * - WebSocket が使えない・つながっていない間は、起動した時・メニューに戻った時・60秒ごとに確かめる。
+ * - チャット（企画者の指示）の新しいメッセージも、このつなぎで届く（src/chat/chatBus.ts に渡す）。
  */
 
 type Update = (fn: (d: SaveData) => void) => void;
@@ -19,6 +21,8 @@ export const GIFT_POLL_MS = 60 * 1000;
 export const GIFT_RETRY_MS = [1000, 3000, 10000, 30000];
 /** 一度もつながらずに続けて失敗したら、表に戻るまで つなぎ直さない（token が違う時など。その間は60秒ごとに確かめる） */
 export const GIFT_MAX_FAILURES = 6;
+/** 届け係の「とどいたよ」（worker/src/giftHub.ts の GIFT_PING と同じ） */
+export const GIFT_PING = '{"t":"gift"}';
 /** 届け係が「ほかのつなぎに替えた」で切った時の番号（つなぎ直さない） */
 export const GIFT_CLOSE_REPLACED = 4000;
 
@@ -121,9 +125,13 @@ export function startGiftLink(deps: GiftLinkDeps): () => void {
       stopPoll();
       // 閉じていた間・切れていた間に届いた物
       check();
+      // チャットの知らせも（裏に回っていた間・切れていた間の @c・自分あて）
+      if (!deps.check) void refreshChatUnread({ userId: s.userId, token: s.ranking.token }, true);
     };
     sock.onmessage = (e) => {
-      if (typeof e.data === 'string' && e.data.includes('gift')) check();
+      // チャット（企画者の指示）：新しいメッセージ・消したメッセージも同じつなぎで届く
+      if (chatReceive(e.data, deps.getSave().userId)) return;
+      if (e.data === GIFT_PING) check();
     };
     sock.onerror = () => {};
     sock.onclose = (e) => {

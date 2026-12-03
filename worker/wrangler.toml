@@ -29,6 +29,56 @@ database_name = "oteca-ranking"
 database_id = "9684c766-0a9f-418d-9d55-0d71c751c104"
 migrations_dir = "migrations"
 
+# チャットのファイル（企画者の指示。R2 は使わない）：ファイル専用のデータベース8つ。送った日で4日ずつ順に使う（1つ最大400MB。無料プランは1つ500MB・10個・合計5GB）
+# database_id は仮（手元の wrangler dev だけで使える）。公開の時に npx wrangler d1 create oteca-chat-files-N で作って、出てきた id に書き換える（HANDOVER.md「公開の時にやること」）
+[[d1_databases]]
+binding = "FILES0"
+database_name = "oteca-chat-files-0"
+database_id = "00000000-0000-4000-8000-000000000000"
+migrations_dir = "migrations-files"
+
+[[d1_databases]]
+binding = "FILES1"
+database_name = "oteca-chat-files-1"
+database_id = "00000000-0000-4000-8000-000000000001"
+migrations_dir = "migrations-files"
+
+[[d1_databases]]
+binding = "FILES2"
+database_name = "oteca-chat-files-2"
+database_id = "00000000-0000-4000-8000-000000000002"
+migrations_dir = "migrations-files"
+
+[[d1_databases]]
+binding = "FILES3"
+database_name = "oteca-chat-files-3"
+database_id = "00000000-0000-4000-8000-000000000003"
+migrations_dir = "migrations-files"
+
+[[d1_databases]]
+binding = "FILES4"
+database_name = "oteca-chat-files-4"
+database_id = "00000000-0000-4000-8000-000000000004"
+migrations_dir = "migrations-files"
+
+[[d1_databases]]
+binding = "FILES5"
+database_name = "oteca-chat-files-5"
+database_id = "00000000-0000-4000-8000-000000000005"
+migrations_dir = "migrations-files"
+
+[[d1_databases]]
+binding = "FILES6"
+database_name = "oteca-chat-files-6"
+database_id = "00000000-0000-4000-8000-000000000006"
+migrations_dir = "migrations-files"
+
+[[d1_databases]]
+binding = "FILES7"
+database_name = "oteca-chat-files-7"
+database_id = "00000000-0000-4000-8000-000000000007"
+migrations_dir = "migrations-files"
+
 # まとめ処理：毎日 UTC 19:00 ＝ 日本時間 4:00、UTC 7:00 ＝ 日本時間 16:00（1日2回。src/config/rating.ts の batchHoursJst と同じにする）
 [triggers]
 crons = ["0 19 * * *", "0 7 * * *"]

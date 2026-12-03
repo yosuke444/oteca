@@ -3,6 +3,7 @@
 // 受付係・結果・まとめ処理の細かい決まりは tests/ranking.logic.test.ts（npm test）で確かめている。
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { chatChecks } from './chat-worker-checks.mjs';
 import { LOCAL_ADMIN_KEY as ADMIN, ORIGIN, api, connectLobby, newToken, pid, register, sleep, startWorker, until } from './worker-dev.mjs';
 
 const results = [];
@@ -579,6 +580,8 @@ try {
     const bigCount = big.count;
     check('60人にまとめて贈れる（D1 の問い合わせは決まった回数）', big.status === 200 && big.json.sent.length === 60 && new Set(big.json.sent.map((x) => x.giftId)).size === 60, JSON.stringify({ s: big.status, n: big.json?.sent?.length, c: bigCount }));
   }
+  // チャット（企画者の指示）
+  await chatChecks(B, check);
 } catch (e) {
   check('とちゅうでエラー', false, e?.stack ?? String(e));
 } finally {
