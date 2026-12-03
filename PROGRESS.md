@@ -871,3 +871,7 @@
 - [x] 3. 確かめ：scripts/push-e2e.mjs（A：①⑩⑪⑫・スクショ push_*、B：パソコンの Chrome で手元の Worker から本当に届く・⑦ 開いているタブがチャットへ・?open=chat でチャット）・tests/push.sw.test.ts（⑦ Service Worker の押した時の動き）。本当の通知を押すことは自動ではできないので、押した時の動きは Service Worker を動かして確かめた
 - [x] 4. 見積もり：worker/LOAD.md「チャットのプッシュ通知」。公開の時にやること：HANDOVER.md §18 の 9（VAPID の鍵を wrangler secret に）。SPEC の先頭
 - [x] 確かめ：npm test 765・npm run test:worker 205・npm run build・npm run test:slow 44・scripts/push-e2e.mjs 問題なし
+
+## チャットのルールの下に文を足す（企画者の指示。2026-12-04）
+
+- [x] ことば chat.rulesMore（ひらがな・漢字。企画者の文そのまま。自動のひらがな変換は通さない）。ルールの下に少し間を空けて出す。ルールの中だけスクロールする（.chat-rules-scroll）。テスト tests/chat.rules.test.ts（CR02）・scripts/chat-rules-e2e.mjs（最後まで読める・スクショ chat_*_rules_*・*_end）

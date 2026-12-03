@@ -421,12 +421,21 @@ export function ChatScene() {
             </RoughButton>
           }
         >
-          <div className="chat-rules" data-testid="chat-rules-text">
-            {tr.chat.rules.map((line, i) => (
-              <p key={i} className={line.charCodeAt(0) === 0x30fb ? 'chat-rules__item' : 'chat-rules__line'}>
-                {line}
-              </p>
-            ))}
+          {/* 文が長いので、入りきらない時はルールの中だけスクロールする */}
+          <div className="chat-rules-scroll" data-testid="chat-rules-scroll">
+            <div className="chat-rules" data-testid="chat-rules-text">
+              {tr.chat.rules.map((line, i) => (
+                <p key={i} className={line.charCodeAt(0) === 0x30fb ? 'chat-rules__item' : 'chat-rules__line'}>
+                  {line}
+                </p>
+              ))}
+            </div>
+            {/* ルールの下に、少し間を空けて（企画者の文。段落ごと） */}
+            <div className="chat-rules chat-rules__more" data-testid="chat-rules-more">
+              {tr.chat.rulesMore.map((para, i) => (
+                <p key={i}>{para}</p>
+              ))}
+            </div>
           </div>
         </Dialog>
       )}

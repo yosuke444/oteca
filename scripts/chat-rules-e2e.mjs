@@ -75,7 +75,6 @@ const shot = (page, tag, name) => page.screenshot({ path: `screenshots/chat_${ta
 void saveOf;
 void admin;
 void PROTOCOL;
-void notes;
 
 const DICT = { hira: readFileSync('src/i18n/ja-hira.ts', 'utf8'), kanji: readFileSync('src/i18n/ja-kanji.ts', 'utf8') };
 try {
@@ -101,8 +100,23 @@ try {
         return !!d && t.bottom <= d.bottom + 1 && d.top >= st.top - 1 && d.bottom <= st.bottom + 1;
       });
       check(fit, `${tag} ${lang} ルールの文がダイアログ・画面からはみ出している`);
+      // 足した文：ルールの下にある。入りきらない時はルールの中だけスクロールして、最後まで読める
+      const more = await P.page.locator('[data-testid="chat-rules-more"] p').allInnerTexts();
+      check(more.length === 2 && more[0] === (lang === 'hira' ? 'おくった メッセージは 1かげつで きえるから きを つけてね！' : '送ったメッセージは一か月で消えるから注意してね！'), `${tag} ${lang} 足した文：${more.join('/')}`);
+      const scroll = await P.page.evaluate(() => {
+        const box = document.querySelector('[data-testid="chat-rules-scroll"]');
+        const scrolls = box.scrollHeight > box.clientHeight + 1;
+        box.scrollTop = box.scrollHeight;
+        const last = [...document.querySelectorAll('[data-testid="chat-rules-more"] p')].at(-1).getBoundingClientRect();
+        const b = box.getBoundingClientRect();
+        return { scrolls, lastVisible: last.bottom <= b.bottom + 1 && last.top >= b.top - 1, overflowX: box.scrollWidth > box.clientWidth + 1 };
+      });
+      check(scroll.lastVisible && !scroll.overflowX, `${tag} ${lang} 最後まで読めない：${JSON.stringify(scroll)}`);
+      notes.push(`${tag} ${lang}：${scroll.scrolls ? 'ルールの中がスクロールする' : '全部が入っている'}`);
       if (portrait) await P.page.setViewportSize({ width: size.width, height: size.height });
       await P.page.waitForTimeout(400);
+      await shot(P.page, tag, `rules_${lang}_end`);
+      await P.page.evaluate(() => (document.querySelector('[data-testid="chat-rules-scroll"]').scrollTop = 0));
       await shot(P.page, tag, `rules_${lang}`);
       if (portrait) await P.page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
       await P.page.getByTestId('chat-rules-close').click();
@@ -118,4 +132,5 @@ try {
   await browser.close();
   w.stop();
 }
+console.log(notes.join('\n'));
 console.log(problems.length ? problems.join('\n') : '問題なし');

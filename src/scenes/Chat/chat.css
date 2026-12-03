@@ -56,6 +56,19 @@
   white-space: nowrap;
 }
 /* チャットのルール（ダイアログの中） */
+.chat-rules-scroll {
+  max-height: 440px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+}
+.chat-rules__more {
+  margin-top: 18px;
+}
+.chat-rules__more p {
+  margin: 0 0 12px !important;
+  white-space: pre-line;
+}
 .chat-rules {
   text-align: left;
   font-size: 20px;

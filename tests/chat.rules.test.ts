@@ -39,6 +39,27 @@ describe('CR01 チャットのルール', () => {
   });
 });
 
+describe('CR02 ルールの下に足した文（企画者の文そのまま。言語の設定で切りかわる）', () => {
+  it('漢字', () => {
+    expect(kanji.chat.rulesMore.join('\n\n')).toBe(`送ったメッセージは一か月で消えるから注意してね！
+
+こちらのチャット機能では、DM機能等はなく、この一つのチャンネルのみです。
+また、NGワード機能等により、多くの不適切な言葉は送信ができなくなってます。万が一規制をすり抜けることがあっても、私がメッセージの削除やオテカアカウントの凍結を行えます。`);
+  });
+  it('ひらがな', () => {
+    expect(hira.chat.rulesMore.join('\n\n')).toBe(`おくった メッセージは 1かげつで きえるから きを つけてね！
+
+この チャットには、ふたりだけで はなす きのう（DM）などは なく、この ひとつの チャンネルだけです。
+また、NGワードの きのうなどで、よくない ことばの おおくは おくれないように なっています。もし すりぬけて しまっても、わたしが メッセージを けしたり、オテカの アカウントを つかえなく したり できます。`);
+  });
+  it('自動のひらがな変換は通さない', () => {
+    const src = readFileSync('src/scenes/Chat/ChatScene.tsx', 'utf8');
+    const block = src.slice(src.indexOf('{rulesOpen && ('), src.indexOf('{deleteOf && ('));
+    expect(block).toContain('tr.chat.rulesMore.map');
+    expect(block).not.toMatch(/kanaOf|ChatText/);
+  });
+});
+
 describe('EV01 イベントの2枚目の付箋の文', () => {
   it('ひらがな「タッチして あそべるよ！」・漢字「タッチして遊べるよ！」', () => {
     expect(hira.event.touchToPlay).toBe('タッチして あそべるよ！');
