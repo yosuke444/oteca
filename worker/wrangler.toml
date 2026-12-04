@@ -30,53 +30,53 @@ database_id = "9684c766-0a9f-418d-9d55-0d71c751c104"
 migrations_dir = "migrations"
 
 # チャットのファイル（企画者の指示。R2 は使わない）：ファイル専用のデータベース8つ。送った日で4日ずつ順に使う（1つ最大400MB。無料プランは1つ500MB・10個・合計5GB）
-# database_id は仮（手元の wrangler dev だけで使える）。公開の時に npx wrangler d1 create oteca-chat-files-N で作って、出てきた id に書き換える（HANDOVER.md「公開の時にやること」）
+# 本番の oteca-chat-files-0〜7 の id（2026-12-04 に作った）
 [[d1_databases]]
 binding = "FILES0"
 database_name = "oteca-chat-files-0"
-database_id = "00000000-0000-4000-8000-000000000000"
+database_id = "57419416-2761-4ca3-b380-57fcd2848b04"
 migrations_dir = "migrations-files"
 
 [[d1_databases]]
 binding = "FILES1"
 database_name = "oteca-chat-files-1"
-database_id = "00000000-0000-4000-8000-000000000001"
+database_id = "063cd55a-7168-43ee-9fd0-65a29f5a0b63"
 migrations_dir = "migrations-files"
 
 [[d1_databases]]
 binding = "FILES2"
 database_name = "oteca-chat-files-2"
-database_id = "00000000-0000-4000-8000-000000000002"
+database_id = "43da37d4-40b3-4653-b7c0-868a6a0f3e54"
 migrations_dir = "migrations-files"
 
 [[d1_databases]]
 binding = "FILES3"
 database_name = "oteca-chat-files-3"
-database_id = "00000000-0000-4000-8000-000000000003"
+database_id = "d4d66341-b926-439a-8405-0f0d01a291b4"
 migrations_dir = "migrations-files"
 
 [[d1_databases]]
 binding = "FILES4"
 database_name = "oteca-chat-files-4"
-database_id = "00000000-0000-4000-8000-000000000004"
+database_id = "9e16d8ca-41a8-4013-937c-b4ddee570a70"
 migrations_dir = "migrations-files"
 
 [[d1_databases]]
 binding = "FILES5"
 database_name = "oteca-chat-files-5"
-database_id = "00000000-0000-4000-8000-000000000005"
+database_id = "b9895309-6faa-447d-9bf9-ccbe629254ac"
 migrations_dir = "migrations-files"
 
 [[d1_databases]]
 binding = "FILES6"
 database_name = "oteca-chat-files-6"
-database_id = "00000000-0000-4000-8000-000000000006"
+database_id = "bf3891f7-b249-4cd4-a9ed-bdbb282d85dd"
 migrations_dir = "migrations-files"
 
 [[d1_databases]]
 binding = "FILES7"
 database_name = "oteca-chat-files-7"
-database_id = "00000000-0000-4000-8000-000000000007"
+database_id = "ea18ddf9-3f82-4dc9-80e7-b47361c12e9b"
 migrations_dir = "migrations-files"
 
 # まとめ処理：毎日 UTC 19:00 ＝ 日本時間 4:00、UTC 7:00 ＝ 日本時間 16:00（1日2回。src/config/rating.ts の batchHoursJst と同じにする）
